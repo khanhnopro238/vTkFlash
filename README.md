@@ -1,0 +1,65 @@
+# 📖 Từ Vựng: web học từ vựng tiếng Anh
+
+Web học từ vựng cá nhân, có 2 lộ trình:
+
+- **IELTS (B2 → C1)**: 12 bộ khoảng 240 từ (học thuật, chủ đề IELTS, từ nối, mô tả biểu đồ, từ Listening hay sai chính tả). Có từ đồng nghĩa để luyện paraphrase.
+- **Giao tiếp (A1–A2)**: 14 chủ đề tiếng Anh Mỹ hằng ngày, có emoji minh hoạ và mẫu câu hỏi–đáp.
+
+Tính năng: flashcard lặp lại ngắt quãng (SM-2, giống Anki), 4 kiểu kiểm tra (Chọn nghĩa, Việt → Anh, Nghe & viết, Đồng nghĩa), Trình chiếu khi dạy, tự thêm từ (tra phiên âm tự động), nhiều người học, sao lưu ra file.
+
+## Chạy trên máy
+
+Cần cài [Node.js](https://nodejs.org) (máy này đã có sẵn).
+
+```powershell
+npm install      # chỉ cần chạy lần đầu
+npm run dev      # mở http://localhost:5173
+```
+
+## Cấu trúc
+
+```
+src/
+  data/ielts.ts     ← bộ từ IELTS (mỗi dòng một từ, sửa trực tiếp được)
+  data/basic.ts     ← bộ từ giao tiếp A1–A2
+  lib/srs.ts        ← thuật toán lặp lại ngắt quãng
+  store.tsx         ← lưu tiến độ trong trình duyệt (localStorage)
+  pages/            ← các trang: Home, Decks, Study, Quiz, Present, AddWords, Settings
+```
+
+**Thêm từ vào bộ có sẵn:** mở `src/data/ielts.ts` hoặc `src/data/basic.ts`, thêm một dòng:
+
+```
+từ | phiên âm | loại từ | nghĩa | ví dụ | đồng nghĩa (IELTS) hoặc emoji (giao tiếp)
+```
+
+## Dữ liệu được lưu ở đâu?
+
+Trong trình duyệt (localStorage) của từng máy, không cần tài khoản hay server. Mỗi máy, mỗi trình duyệt có tiến độ riêng.
+Vào **Cài đặt → Sao lưu** để tải file `.json` và mở lại ở máy khác.
+
+## Cập nhật web về sau
+
+Code nằm ở GitHub (`khanhnopro238/vTkFlash`), web host trên **Vercel**. Mỗi lần đẩy code mới lên nhánh `main`,
+Vercel tự build và cập nhật web sau khoảng 1 phút (xem tiến trình ở trang project trên vercel.com).
+
+| Muốn làm gì | Cách làm |
+|---|---|
+| Thêm từ cho riêng mình | Trang **Thêm từ** trên web: lưu ngay, không cần sửa code (chỉ nằm trên trình duyệt đó) |
+| Thêm từ vào bộ có sẵn cho mọi người | Sửa `src/data/ielts.ts` / `src/data/basic.ts`, rồi đẩy lên GitHub |
+| Thêm chủ đề mới | Thêm một khối `makeDeck(...)` trong file dữ liệu tương ứng |
+| Chỉnh giao diện, tính năng | Sửa các file trong `src/pages/` và `src/components/` (hoặc nhờ Claude), rồi đẩy lên GitHub |
+
+Đẩy thay đổi lên (web tự cập nhật):
+
+```powershell
+git add -A
+git commit -m "Mô tả thay đổi"
+git push
+```
+
+## Host trên Vercel
+
+1. Vào [vercel.com/new](https://vercel.com/new), đăng nhập bằng GitHub, chọn repo `vTkFlash` rồi bấm **Import**.
+2. Vercel tự nhận ra Vite (build `npm run build`, thư mục `dist`), bấm **Deploy**.
+3. Nhận link dạng `https://vtkflash.vercel.app`. Muốn dùng tên miền riêng: Project → Settings → Domains.
