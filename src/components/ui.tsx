@@ -1,82 +1,115 @@
-import type { ReactNode } from 'react'
-import { useStore } from '../store'
-import { speak } from '../lib/speech'
+import { ArrowLeft, Volume2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { playWord } from '../lib/audio'
 import { statusOf, type Status } from '../lib/srs'
-import type { CardState } from '../types'
+import { useStore } from '../store'
+import type { Accent, CardState, CefrLevel } from '../types'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
-const btnBase =
-  'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-40'
+const btnSize = 'px-4 py-2.5 text-sm'
 
 export const btn = {
-  primary: `${btnBase} bg-indigo-600 text-white shadow-sm hover:bg-indigo-500`,
-  secondary: `${btnBase} bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50`,
-  ghost: `${btnBase} text-slate-600 hover:bg-slate-100`,
-  danger: `${btnBase} bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50`,
+  primary: `tactile-btn tactile-btn-primary ${btnSize}`,
+  amber: `tactile-btn tactile-btn-amber ${btnSize}`,
+  secondary: `tactile-btn tactile-btn-secondary ${btnSize}`,
+  danger: `tactile-btn tactile-btn-danger ${btnSize}`,
+  ghost:
+    'inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold text-[var(--ink-secondary)] transition hover:bg-[var(--bg-subtle)] active:scale-[.98] disabled:pointer-events-none disabled:opacity-40 cursor-pointer',
 }
 
-export const panel = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200'
+export const panel = 'tactile-card rounded-2xl p-5'
+export const flatPanel = 'tactile-flat rounded-2xl p-5'
+
 export const field =
-  'w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-slate-300 outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500'
-export const fieldLabel = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500'
+  'w-full rounded-xl bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] border border-[var(--border-hairline)] outline-none transition placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-teal)] focus:ring-2 focus:ring-[var(--accent-teal)]/20'
+
+export const fieldLabel = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]'
 
 export const isSentence = (w: string) => /[?.!]$/.test(w.trim())
 
-/** Phím tắt bỏ qua khi người dùng đang gõ hoặc đang chọn trong ô nhập liệu. */
 export const isFormTarget = (t: EventTarget | null) =>
   t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement
-
-export function SpeakerIcon({ className = 'h-5 w-5' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M11 5 6 9H2v6h4l5 4V5z" />
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-    </svg>
-  )
-}
 
 export function SpeakButton({
   text,
   size = 'md',
   rate,
+  accent,
+  audioUs,
+  audioUk,
+  label,
   className,
 }: {
   text: string
   size?: 'sm' | 'md' | 'lg'
   rate?: number
+  accent?: Accent
+  audioUs?: string
+  audioUk?: string
+  label?: string
   className?: string
 }) {
   const { profile } = useStore()
-  const dims = { sm: 'h-8 w-8', md: 'h-10 w-10', lg: 'h-14 w-14' }[size]
-  const icon = { sm: 'h-4 w-4', md: 'h-5 w-5', lg: 'h-7 w-7' }[size]
+  const [playing, setPlaying] = useState(false)
+  const dims = { sm: 'h-8 w-8', md: 'h-10 w-10', lg: 'h-12 w-12' }[size]
+  const icon = { sm: 'h-4 w-4', md: 'h-5 w-5', lg: 'h-6 w-6' }[size]
+
+  async function onPlay(e: React.MouseEvent) {
+    e.stopPropagation()
+    setPlaying(true)
+    try {
+      await playWord(text, {
+        accent: accent ?? profile.accent,
+        rate: rate ?? profile.rate,
+        audioUs,
+        audioUk,
+      })
+    } finally {
+      setPlaying(false)
+    }
+  }
+
   return (
     <button
       type="button"
-      title="Nghe phát âm"
-      aria-label={`Nghe phát âm: ${text}`}
-      onClick={e => {
-        e.stopPropagation()
-        speak(text, profile.accent, rate ?? profile.rate)
-      }}
+      title={label ?? 'Nghe phát âm'}
+      aria-label={label ?? `Nghe phát âm: ${text}`}
+      onClick={onPlay}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition hover:bg-indigo-100 active:scale-95',
-        dims,
+        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--accent-teal-soft)] text-[var(--accent-teal-ink)] shadow-[0_2px_0_0_var(--border-lip)] transition hover:brightness-95 active:translate-y-[1px] active:shadow-none cursor-pointer',
+        label ? 'px-3.5 py-2 text-xs font-semibold' : dims,
+        playing && 'ring-2 ring-[var(--accent-teal)]/50',
         className,
       )}
     >
-      <SpeakerIcon className={icon} />
+      <Volume2 className={cx(icon, playing && 'animate-pulse')} />
+      {label && <span>{label}</span>}
     </button>
+  )
+}
+
+const CEFR_STYLE: Record<CefrLevel, string> = {
+  A1: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+  A2: 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25',
+  B1: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
+  B2: 'bg-teal-500/12 text-teal-700 dark:text-teal-300 border-teal-500/25',
+  C1: 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/25',
+  C2: 'bg-stone-500/15 text-stone-800 dark:text-stone-200 border-stone-500/30',
+}
+
+export function CefrBadge({ level, className }: { level?: CefrLevel; className?: string }) {
+  if (!level) return null
+  return (
+    <span
+      className={cx(
+        'inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono-ipa text-[11px] font-semibold tracking-tight',
+        CEFR_STYLE[level],
+        className,
+      )}
+    >
+      {level}
+    </span>
   )
 }
 
@@ -84,47 +117,87 @@ export const STATUS_LABEL: Record<Status, string> = {
   new: 'Mới',
   learning: 'Đang học',
   young: 'Đã nhớ',
-  mastered: 'Thuộc',
+  mastered: 'Thuộc lòng',
 }
 
 const STATUS_STYLE: Record<Status, string> = {
-  new: 'bg-slate-100 text-slate-500',
-  learning: 'bg-amber-100 text-amber-700',
-  young: 'bg-sky-100 text-sky-700',
-  mastered: 'bg-emerald-100 text-emerald-700',
+  new: 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]',
+  learning: 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber-ink)]',
+  young: 'bg-[var(--accent-sky-soft)] text-[var(--accent-sky-ink)]',
+  mastered: 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald-ink)]',
 }
 
 export function StatusBadge({ state }: { state?: CardState }) {
   const s = statusOf(state)
   return (
-    <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', STATUS_STYLE[s])}>
+    <span className={cx('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold', STATUS_STYLE[s])}>
       {STATUS_LABEL[s]}
     </span>
   )
 }
 
-export function ProgressBar({ value, max, className }: { value: number; max: number; className?: string }) {
+export function ProgressBar({
+  value,
+  max,
+  tone = 'teal',
+  className,
+}: {
+  value: number
+  max: number
+  tone?: 'teal' | 'amber' | 'emerald'
+  className?: string
+}) {
   const pct = max ? Math.min(100, Math.round((value / max) * 100)) : 0
+  const fill = {
+    teal: 'bg-[var(--accent-teal)]',
+    amber: 'bg-[var(--accent-amber)]',
+    emerald: 'bg-[var(--accent-emerald)]',
+  }[tone]
   return (
-    <div className={cx('h-2 w-full overflow-hidden rounded-full bg-slate-100', className)}>
-      <div className="h-full rounded-full bg-indigo-500 transition-all duration-300" style={{ width: `${pct}%` }} />
+    <div className={cx('h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)] p-[2px]', className)}>
+      <div className={cx('h-full rounded-full transition-all duration-300', fill)} style={{ width: `${pct}%` }} />
     </div>
+  )
+}
+
+/** Hiển thị phiên âm IPA với trọng âm (ˈ) được làm nổi nhẹ để dễ nhìn khi đọc/dạy. */
+export function IpaText({ ipa, className }: { ipa?: string; className?: string }) {
+  if (!ipa) return null
+  const clean = ipa.replace(/^\/|\/$/g, '')
+  const parts = clean.split(/(ˈ[^\s.ˌ]+)/g)
+  return (
+    <span className={cx('font-mono-ipa text-[var(--ink-muted)]', className)}>
+      /
+      {parts.map((part, idx) =>
+        part.startsWith('ˈ') ? (
+          <span key={idx} className="font-semibold text-[var(--accent-teal-ink)]">
+            {part}
+          </span>
+        ) : (
+          <span key={idx}>{part}</span>
+        ),
+      )}
+      /
+    </span>
   )
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** Tô sáng từ đang học trong câu ví dụ (kể cả dạng chia: analyse → analysed). */
 export function Highlight({ text, word }: { text: string; word: string }) {
   const w = word.trim()
   if (!w || isSentence(w)) return <>{text}</>
-  const stem = w.length > 5 ? w.slice(0, w.length - 2) : w
-  const parts = text.split(new RegExp(`\\b(${escapeRe(stem)}[a-z]*)`, 'gi'))
+  const first = w.split(/\s+/)[0]
+  const stem = first.length > 5 ? first.slice(0, first.length - 2) : first
+  const parts = text.split(new RegExp(`\\b(${escapeRe(stem)}[a-z']*)`, 'gi'))
   return (
     <>
       {parts.map((p, i) =>
         i % 2 === 1 ? (
-          <mark key={i} className="rounded bg-amber-100 px-0.5 text-inherit">
+          <mark
+            key={i}
+            className="rounded bg-[var(--accent-amber-soft)] px-1 font-medium text-[var(--accent-amber-ink)]"
+          >
             {p}
           </mark>
         ) : (
@@ -135,16 +208,35 @@ export function Highlight({ text, word }: { text: string; word: string }) {
   )
 }
 
-export function PageTitle({ children, sub, back }: { children: ReactNode; sub?: ReactNode; back?: string }) {
+export function PageTitle({
+  children,
+  sub,
+  back,
+  right,
+}: {
+  children: ReactNode
+  sub?: ReactNode
+  back?: string
+  right?: ReactNode
+}) {
   return (
-    <div className="mb-5">
-      {back && (
-        <a href={back} className="mb-2 inline-block text-sm text-slate-500 hover:text-slate-800">
-          ← Quay lại
-        </a>
-      )}
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">{children}</h1>
-      {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        {back && (
+          <a
+            href={back}
+            className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-muted)] transition hover:text-[var(--ink-primary)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Quay lại
+          </a>
+        )}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink-primary)] sm:text-3xl">
+          {children}
+        </h1>
+        {sub && <p className="mt-1 text-sm text-[var(--ink-muted)]">{sub}</p>}
+      </div>
+      {right && <div className="shrink-0">{right}</div>}
     </div>
   )
 }

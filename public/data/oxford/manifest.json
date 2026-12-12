@@ -1,0 +1,77 @@
+{
+  "source": "dnizfor/vocabulary-flashcard-dataset (MIT)",
+  "generatedAt": "2026-12-12T18:26:47.139Z",
+  "totalWords": 3357,
+  "levels": {
+    "A1": {
+      "deckId": "oxford-a1",
+      "file": "oxford-a1.json",
+      "count": 489,
+      "sizeKb": 106,
+      "samples": [
+        "action",
+        "activity",
+        "actor",
+        "actress",
+        "add",
+        "address"
+      ]
+    },
+    "A2": {
+      "deckId": "oxford-a2",
+      "file": "oxford-a2.json",
+      "count": 521,
+      "sizeKb": 116,
+      "samples": [
+        "ability",
+        "accept",
+        "accident",
+        "achieve",
+        "advantage",
+        "adventure"
+      ]
+    },
+    "B1": {
+      "deckId": "oxford-b1",
+      "file": "oxford-b1.json",
+      "count": 465,
+      "sizeKb": 104,
+      "samples": [
+        "access",
+        "accommodation",
+        "achievement",
+        "act",
+        "ad",
+        "admire"
+      ]
+    },
+    "B2": {
+      "deckId": "oxford-b2",
+      "file": "oxford-b2.json",
+      "count": 882,
+      "sizeKb": 201,
+      "samples": [
+        "abandon",
+        "absorb",
+        "accent",
+        "accommodate",
+        "accompany",
+        "accomplish"
+      ]
+    },
+    "C1": {
+      "deckId": "oxford-c1",
+      "file": "oxford-c1.json",
+      "count": 1000,
+      "sizeKb": 230,
+      "samples": [
+        "abolish",
+        "abortion",
+        "absence",
+        "abundance",
+        "academy",
+        "accelerate"
+      ]
+    }
+  }
+}

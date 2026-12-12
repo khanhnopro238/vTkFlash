@@ -1,27 +1,230 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #f7f5f0;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efece4;
+  --bg-elevated: #fcfbf8;
+  --border-hairline: #e2ddd2;
+  --border-lip: #cfc8b8;
+  --ink-primary: #1c1917;
+  --ink-secondary: #44403c;
+  --ink-muted: #78716c;
+
+  --accent-teal: #0f766e;
+  --accent-teal-hover: #115e59;
+  --accent-teal-lip: #0a4f4a;
+  --accent-teal-soft: #e6f4f1;
+  --accent-teal-ink: #0f766e;
+
+  --accent-amber: #d97706;
+  --accent-amber-lip: #b45309;
+  --accent-amber-soft: #fef3c7;
+  --accent-amber-ink: #92400e;
+
+  --accent-rose: #e11d48;
+  --accent-rose-lip: #be123c;
+  --accent-rose-soft: #ffe4e6;
+  --accent-rose-ink: #9f1239;
+
+  --accent-emerald: #059669;
+  --accent-emerald-lip: #047857;
+  --accent-emerald-soft: #d1fae5;
+  --accent-emerald-ink: #065f46;
+
+  --accent-sky: #0284c7;
+  --accent-sky-lip: #0369a1;
+  --accent-sky-soft: #e0f2fe;
+  --accent-sky-ink: #075985;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #151412;
+  --bg-surface: #201e1b;
+  --bg-subtle: #2a2723;
+  --bg-elevated: #272420;
+  --border-hairline: #36322c;
+  --border-lip: #0d0c0b;
+  --ink-primary: #f5f2eb;
+  --ink-secondary: #d6d0c4;
+  --ink-muted: #9e9689;
+
+  --accent-teal: #14b8a6;
+  --accent-teal-hover: #0d9488;
+  --accent-teal-lip: #0f766e;
+  --accent-teal-soft: #132e2b;
+  --accent-teal-ink: #5eead4;
+
+  --accent-amber: #f59e0b;
+  --accent-amber-lip: #b45309;
+  --accent-amber-soft: #302410;
+  --accent-amber-ink: #fcd34d;
+
+  --accent-rose: #fb7185;
+  --accent-rose-lip: #be123c;
+  --accent-rose-soft: #36151e;
+  --accent-rose-ink: #fda4af;
+
+  --accent-emerald: #10b981;
+  --accent-emerald-lip: #047857;
+  --accent-emerald-soft: #112d22;
+  --accent-emerald-ink: #6ee7b7;
+
+  --accent-sky: #38bdf8;
+  --accent-sky-lip: #0369a1;
+  --accent-sky-soft: #122938;
+  --accent-sky-ink: #7dd3fc;
+
+  color-scheme: dark;
+}
 
 :root {
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
+  font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink-primary);
+  background-color: var(--bg-canvas);
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.font-display {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-variation-settings: "opsz" 32;
+}
+
+.font-mono-ipa {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.bg-paper-dots {
+  background-image: radial-gradient(var(--border-hairline) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Tactile Craft surfaces & buttons */
+.tactile-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    0 3px 0 0 var(--border-lip),
+    0 12px 24px -16px rgba(28, 25, 23, 0.18);
+}
+
+.tactile-flat {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.tactile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.875rem;
+  font-weight: 600;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease, opacity 0.15s ease;
+  user-select: none;
+  cursor: pointer;
+}
+
+.tactile-btn:disabled {
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.tactile-btn-primary {
+  background-color: var(--accent-teal);
+  color: #ffffff;
+  border: 1px solid var(--accent-teal-lip);
+  box-shadow: 0 3px 0 0 var(--accent-teal-lip);
+}
+[data-theme="dark"] .tactile-btn-primary {
+  color: #07221f;
+}
+.tactile-btn-primary:hover {
+  background-color: var(--accent-teal-hover);
+}
+.tactile-btn-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--accent-teal-lip);
+}
+
+.tactile-btn-amber {
+  background-color: var(--accent-amber);
+  color: #ffffff;
+  border: 1px solid var(--accent-amber-lip);
+  box-shadow: 0 3px 0 0 var(--accent-amber-lip);
+}
+.tactile-btn-amber:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--accent-amber-lip);
+}
+
+.tactile-btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 3px 0 0 var(--border-lip);
+}
+.tactile-btn-secondary:hover {
+  background-color: var(--bg-elevated);
+}
+.tactile-btn-secondary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--border-lip);
+}
+
+.tactile-btn-danger {
+  background-color: var(--bg-surface);
+  color: var(--accent-rose-ink);
+  border: 1px solid var(--accent-rose-soft);
+  box-shadow: 0 3px 0 0 var(--border-lip);
+}
+.tactile-btn-danger:hover {
+  background-color: var(--accent-rose-soft);
+}
+.tactile-btn-danger:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--border-lip);
+}
+
+/* 3D Flip Flashcard */
+.flip-scene {
+  perspective: 1400px;
+}
+
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
 }
 
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
+    transform: translateY(6px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -30,5 +233,17 @@ body {
 }
 
 .pop-in {
-  animation: pop-in 0.18s ease-out;
+  animation: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes shake-wrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(3px); }
+}
+
+.shake-wrong {
+  animation: shake-wrong 0.32s ease;
 }

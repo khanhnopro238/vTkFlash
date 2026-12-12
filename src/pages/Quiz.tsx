@@ -1,21 +1,26 @@
+import { Award, CheckCircle2, HelpCircle, Loader2, Volume2, X, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { btn, cx, field, SpeakButton } from '../components/ui'
-import { speak } from '../lib/speech'
+import { btn, CefrBadge, cx, field, IpaText, SpeakButton } from '../components/ui'
+import { useAppUI } from '../context/AppUIContext'
+import { playWord } from '../lib/audio'
+import { makeCloze, type ClozeQuestion } from '../lib/cloze'
+import { playComplete, playCorrect, playWrong } from '../lib/sfx'
 import { normalize, shuffle } from '../lib/utils'
 import { useStore } from '../store'
 import type { Card, Deck } from '../types'
 
-export type QuizMode = 'meaning' | 'reverse' | 'listen' | 'synonym'
+export type QuizMode = 'meaning' | 'reverse' | 'listen' | 'synonym' | 'cloze'
 
-export const QUIZ_MODES: Record<QuizMode, { label: string; desc: string; icon: string }> = {
-  meaning: { label: 'Chọn nghĩa', desc: 'Xem từ, chọn nghĩa tiếng Việt', icon: '🇻🇳' },
-  reverse: { label: 'Việt → Anh', desc: 'Xem nghĩa, chọn từ tiếng Anh', icon: '🔁' },
-  listen: { label: 'Nghe & viết', desc: 'Nghe rồi gõ lại đúng chính tả', icon: '🎧' },
-  synonym: { label: 'Đồng nghĩa', desc: 'Chọn từ đồng nghĩa (paraphrase)', icon: '🔗' },
+export const QUIZ_MODES: Record<QuizMode, { label: string; desc: string }> = {
+  meaning: { label: 'Chọn nghĩa', desc: 'Xem từ tiếng Anh, chọn nghĩa tiếng Việt' },
+  reverse: { label: 'Việt → Anh', desc: 'Xem nghĩa tiếng Việt, chọn từ tiếng Anh' },
+  cloze: { label: 'Điền câu (Cloze)', desc: 'Điền đúng từ vào câu ví dụ ngữ cảnh' },
+  listen: { label: 'Nghe & viết', desc: 'Nghe phát âm bản xứ rồi gõ chính tả' },
+  synonym: { label: 'Đồng nghĩa', desc: 'Chọn từ đồng nghĩa (IELTS paraphrase)' },
 }
 
 export function parseMode(m: string | null): QuizMode {
-  return m === 'reverse' || m === 'listen' || m === 'synonym' ? m : 'meaning'
+  return m === 'reverse' || m === 'listen' || m === 'synonym' || m === 'cloze' ? m : 'meaning'
 }
 
 interface Question {
@@ -23,18 +28,28 @@ interface Question {
   prompt: string
   options: string[]
   answer: string
+  cloze?: ClozeQuestion
 }
 
 function buildQuestions(deck: Deck, trackPool: Card[], mode: QuizMode, count = 10): Question[] {
-  const base = mode === 'synonym' ? deck.cards.filter(c => c.synonyms.length) : deck.cards
+  let base = deck.cards
+  if (mode === 'synonym') base = deck.cards.filter(c => c.synonyms.length)
+  if (mode === 'cloze') base = deck.cards.filter(c => c.example && makeCloze(c.example, c.word))
+
   const others = (c: Card) => {
     const sameDeck = deck.cards.filter(x => x.id !== c.id)
     return sameDeck.length >= 6 ? sameDeck : [...sameDeck, ...trackPool.filter(x => x.deckId !== deck.id)]
   }
+
   return shuffle(base)
     .slice(0, count)
     .map(card => {
       if (mode === 'listen') return { card, prompt: card.word, options: [], answer: card.word }
+      if (mode === 'cloze') {
+        const cloze = makeCloze(card.example, card.word)!
+        return { card, prompt: card.meaning, options: [], answer: cloze.answer, cloze }
+      }
+
       let answer: string
       let pool: string[]
       if (mode === 'meaning') {
@@ -66,44 +81,100 @@ interface Result {
 }
 
 export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
-  const { decks, profile } = useStore()
+  const { decks, profile, grade, ensureOxfordDeck } = useStore()
+  const { openWord } = useAppUI()
   const deck = decks.find(d => d.id === deckId)
-  const [questions] = useState(() =>
-    deck
-      ? buildQuestions(
-          deck,
-          decks.filter(d => d.track === deck.track).flatMap(d => d.cards),
-          mode,
-        )
-      : [],
+
+  const [waitingOxford, setWaitingOxford] = useState(
+    !!(deck?.lazyOxfordLevel && deck.cards.length === 0),
   )
+  const [questions, setQuestions] = useState<Question[]>(() => {
+    if (!deck || deck.cards.length === 0) return []
+    return buildQuestions(
+      deck,
+      decks.filter(d => d.track === deck.track && d.cards.length > 0).flatMap(d => d.cards),
+      mode,
+    )
+  })
   const [i, setI] = useState(0)
   const [results, setResults] = useState<Result[]>([])
   const [given, setGiven] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
   const [showHint, setShowHint] = useState(false)
+  const [syncFSRS, setSyncFSRS] = useState(true)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!deck?.lazyOxfordLevel || deck.cards.length > 0) {
+      setWaitingOxford(false)
+      return
+    }
+    let alive = true
+    setWaitingOxford(true)
+    ensureOxfordDeck(deck.lazyOxfordLevel).finally(() => {
+      if (alive) setWaitingOxford(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [deck?.id, deck?.lazyOxfordLevel, deck?.cards.length, ensureOxfordDeck])
+
+  useEffect(() => {
+    if (!waitingOxford && deck && deck.cards.length > 0 && questions.length === 0) {
+      setQuestions(
+        buildQuestions(
+          deck,
+          decks.filter(d => d.track === deck.track && d.cards.length > 0).flatMap(d => d.cards),
+          mode,
+        ),
+      )
+    }
+  }, [waitingOxford, deck, decks, mode, questions.length])
+
   const q = questions[i]
   const checked = given !== null
   const last = results[results.length - 1]
+  const isTextInputMode = mode === 'listen' || mode === 'cloze'
 
   useEffect(() => {
-    if (q && mode === 'listen') {
-      speak(q.card.word, profile.accent, profile.rate)
-      inputRef.current?.focus()
+    if (!q) return
+    if (mode === 'listen') {
+      void playWord(q.card.word, {
+        accent: profile.accent,
+        rate: profile.rate,
+        audioUs: q.card.audioUs,
+        audioUk: q.card.audioUk,
+      })
+    }
+    if (isTextInputMode) {
+      setTimeout(() => inputRef.current?.focus(), 40)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i])
+  }, [i, q?.card.id])
 
   function submit(answer: string) {
     if (!q || checked) return
-    const ok = mode === 'listen' ? normalize(answer) === normalize(q.answer) : answer === q.answer
+    const ok = isTextInputMode ? normalize(answer) === normalize(q.answer) : answer === q.answer
     setGiven(answer)
     setResults(r => [...r, { q, ok, given: answer }])
-    if (mode !== 'listen') speak(q.card.word, profile.accent, profile.rate)
+    if (ok) playCorrect()
+    else playWrong()
+
+    if (syncFSRS) {
+      grade(q.card.id, ok ? 2 : 0)
+    }
+    if (mode !== 'listen') {
+      void playWord(q.card.word, {
+        accent: profile.accent,
+        rate: profile.rate,
+        audioUs: q.card.audioUs,
+        audioUk: q.card.audioUk,
+      })
+    }
   }
 
   function next() {
+    if (i + 1 >= questions.length) playComplete()
     setGiven(null)
     setTyped('')
     setShowHint(false)
@@ -116,7 +187,7 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
       if (checked && e.key === 'Enter') {
         e.preventDefault()
         next()
-      } else if (!checked && mode !== 'listen' && ['1', '2', '3', '4'].includes(e.key)) {
+      } else if (!checked && !isTextInputMode && ['1', '2', '3', '4'].includes(e.key)) {
         const opt = q.options[Number(e.key) - 1]
         if (opt) submit(opt)
       }
@@ -127,12 +198,21 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
 
   const backHref = deck ? `#/deck/${deck.id}` : '#/decks'
 
+  if (waitingOxford) {
+    return (
+      <div className="py-16 text-center">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[var(--accent-teal-ink)]" />
+        <p className="mt-3 text-sm text-[var(--ink-muted)]">Đang nạp bộ từ...</p>
+      </div>
+    )
+  }
+
   if (!deck || questions.length < 2) {
     return (
       <div className="py-16 text-center">
-        <p className="text-slate-500">Bộ này chưa đủ từ để làm bài kiểm tra.</p>
+        <p className="text-[var(--ink-muted)]">Bộ này chưa đủ câu phù hợp cho chế độ "{QUIZ_MODES[mode].label}".</p>
         <a href={backHref} className={cx(btn.secondary, 'mt-4')}>
-          Quay lại
+          Quay lại bộ từ
         </a>
       </div>
     )
@@ -143,42 +223,57 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
     const wrong = results.filter(r => !r.ok)
     const pct = Math.round((score / results.length) * 100)
     return (
-      <div className="pop-in mx-auto max-w-xl">
-        <div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-          <div className="text-6xl">{pct >= 80 ? '🏆' : pct >= 50 ? '👍' : '💪'}</div>
-          <h1 className="mt-3 text-3xl font-bold tabular-nums">
+      <div className="pop-in mx-auto max-w-xl space-y-5">
+        <div className="tactile-card rounded-3xl p-8 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[var(--accent-teal-soft)] text-[var(--accent-teal-ink)]">
+            <Award className="h-8 w-8" />
+          </div>
+          <h1 className="mt-3 font-mono-ipa text-4xl font-bold tabular-nums">
             {score}/{results.length}
           </h1>
-          <p className="mt-1 text-slate-500">
+          <p className="mt-1 text-sm font-medium text-[var(--ink-muted)]">
             {QUIZ_MODES[mode].label} · {deck.title}
           </p>
-          <p className="mt-2 text-sm text-slate-600">
-            {pct >= 80 ? 'Xuất sắc! Bạn nắm rất chắc bộ này.' : pct >= 50 ? 'Khá tốt, ôn lại vài từ sai nhé.' : 'Cần ôn thêm, cứ học đều mỗi ngày là lên!'}
+          <p className="mt-2 text-sm text-[var(--ink-secondary)]">
+            {pct >= 80
+              ? 'Xuất sắc! Bạn nắm rất chắc các từ này.'
+              : pct >= 50
+                ? 'Khá tốt! Hãy xem lại vài từ còn nhầm bên dưới.'
+                : 'Cần ôn thêm nhé — những từ sai đã được tự động đưa về đầu hàng đợi FSRS.'}
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             <a href={`#/quiz?deck=${deck.id}&mode=${mode}&t=${Date.now()}`} className={btn.primary}>
               Làm lại
             </a>
             <a href={`#/study?deck=${deck.id}`} className={btn.secondary}>
-              Học bộ này
+              Ôn Flashcard
             </a>
             <a href={backHref} className={btn.ghost}>
               Xong
             </a>
           </div>
         </div>
+
         {wrong.length > 0 && (
-          <div className="mt-5">
-            <h2 className="mb-2 text-sm font-semibold text-slate-700">Các từ cần ôn lại</h2>
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+          <div>
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+              Các từ cần ôn lại (bấm để xem chi tiết)
+            </h2>
+            <ul className="tactile-flat divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl">
               {wrong.map(r => (
-                <li key={r.q.card.id} className="flex items-center gap-3 p-3">
-                  <SpeakButton text={r.q.card.word} size="sm" />
+                <li
+                  key={r.q.card.id}
+                  onClick={() => openWord(r.q.card)}
+                  className="flex items-center gap-3 p-3.5 hover:bg-[var(--bg-subtle)]/70 cursor-pointer"
+                >
+                  <SpeakButton text={r.q.card.word} size="sm" audioUs={r.q.card.audioUs} audioUk={r.q.card.audioUk} />
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold">{r.q.card.word}</div>
-                    <div className="text-sm text-slate-600">{r.q.card.meaning}</div>
+                    <div className="font-semibold text-[var(--ink-primary)]">{r.q.card.word}</div>
+                    <div className="text-xs text-[var(--ink-muted)]">{r.q.card.meaning}</div>
                   </div>
-                  <div className="text-right text-xs text-rose-500 line-through">{r.given || '(bỏ trống)'}</div>
+                  <div className="text-right text-xs text-[var(--accent-rose-ink)] line-through">
+                    {r.given || '(bỏ trống)'}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -189,47 +284,75 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
   }
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div className="mb-4 flex items-center gap-3">
-        <a href={backHref} className={cx(btn.ghost, 'px-3')} title="Thoát">
-          ✕
+    <div className="mx-auto max-w-xl space-y-4">
+      {/* Top bar */}
+      <div className="flex items-center gap-3">
+        <a href={backHref} className={cx(btn.ghost, 'px-2.5')} title="Thoát">
+          <X className="h-5 w-5" />
         </a>
-        <div className="flex flex-1 gap-1">
+        <div className="flex flex-1 gap-1.5">
           {questions.map((_, n) => (
             <div
               key={n}
               className={cx(
-                'h-2 flex-1 rounded-full',
-                n < results.length ? (results[n].ok ? 'bg-emerald-400' : 'bg-rose-400') : n === i ? 'bg-indigo-300' : 'bg-slate-200',
+                'h-2.5 flex-1 rounded-full transition-colors',
+                n < results.length
+                  ? results[n].ok
+                    ? 'bg-[var(--accent-emerald)]'
+                    : 'bg-[var(--accent-rose)]'
+                  : n === i
+                    ? 'bg-[var(--accent-teal)]'
+                    : 'bg-[var(--bg-subtle)]',
               )}
             />
           ))}
         </div>
-        <span className="text-xs tabular-nums text-slate-500">
+        <span className="font-mono-ipa text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
           {i + 1}/{questions.length}
         </span>
       </div>
 
-      <div key={i} className="pop-in rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{QUIZ_MODES[mode].label}</p>
+      {/* Question Card */}
+      <div key={i} className="pop-in tactile-card rounded-3xl p-6 text-center">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+            {QUIZ_MODES[mode].label}
+          </span>
+          <label className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={syncFSRS}
+              onChange={e => setSyncFSRS(e.target.checked)}
+              className="h-3.5 w-3.5 accent-[var(--accent-teal)]"
+            />
+            Cập nhật FSRS
+          </label>
+        </div>
 
         {mode === 'listen' ? (
           <>
-            <div className="mt-5 flex justify-center gap-3">
-              <SpeakButton text={q.card.word} size="lg" />
+            <div className="mt-6 flex justify-center gap-3">
+              <SpeakButton text={q.card.word} size="lg" audioUs={q.card.audioUs} audioUk={q.card.audioUk} />
               <button
                 type="button"
-                onClick={() => speak(q.card.word, profile.accent, 0.6)}
-                className="inline-flex h-14 items-center rounded-full bg-slate-100 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-200"
+                onClick={() =>
+                  void playWord(q.card.word, {
+                    accent: profile.accent,
+                    rate: 0.65,
+                    audioUs: q.card.audioUs,
+                    audioUk: q.card.audioUk,
+                  })
+                }
+                className={cx(btn.secondary, 'h-12 rounded-full px-4 text-xs')}
               >
-                🐢 Chậm
+                <Volume2 className="h-4 w-4" /> Chậm 0.65×
               </button>
             </div>
             <form
               className="mt-5"
               onSubmit={e => {
                 e.preventDefault()
-                submit(typed)
+                if (typed.trim()) submit(typed)
               }}
             >
               <input
@@ -240,30 +363,83 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder="Gõ từ bạn nghe được…"
-                className={cx(field, 'py-3 text-center text-lg')}
+                placeholder="Gõ chính xác từ bạn nghe được…"
+                className={cx(field, 'py-3 text-center text-lg font-semibold')}
               />
               {!checked && (
                 <div className="mt-3 flex justify-center gap-2">
                   <button type="button" onClick={() => setShowHint(true)} className={btn.ghost}>
-                    Gợi ý nghĩa
+                    <HelpCircle className="h-4 w-4" /> Gợi ý nghĩa
                   </button>
-                  <button type="submit" className={btn.primary}>
+                  <button type="submit" disabled={!typed.trim()} className={btn.primary}>
                     Kiểm tra
                   </button>
                 </div>
               )}
-              {showHint && !checked && <p className="mt-2 text-sm text-slate-500">Nghĩa: {q.card.meaning}</p>}
+              {showHint && !checked && (
+                <p className="mt-2 text-sm text-[var(--ink-secondary)]">Nghĩa: {q.card.meaning}</p>
+              )}
+            </form>
+          </>
+        ) : mode === 'cloze' && q.cloze ? (
+          <>
+            <div className="mt-5 rounded-2xl bg-[var(--bg-subtle)] p-4 text-left sm:p-5">
+              <p className="text-base leading-relaxed text-[var(--ink-primary)] sm:text-lg">
+                {q.cloze.before}
+                <span className="mx-1 inline-block min-w-[85px] border-b-2 border-[var(--accent-teal)] px-2 text-center font-mono-ipa font-bold text-[var(--accent-teal-ink)]">
+                  {checked ? q.cloze.answer : '_____'}
+                </span>
+                {q.cloze.after}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+                <CefrBadge level={q.card.level} />
+                <span>
+                  Nghĩa: <b className="text-[var(--ink-primary)]">{q.card.meaning}</b>
+                </span>
+                {showHint && <span className="font-mono-ipa">· Gợi ý: {q.cloze.hint}</span>}
+              </div>
+            </div>
+            <form
+              className="mt-5"
+              onSubmit={e => {
+                e.preventDefault()
+                if (typed.trim()) submit(typed)
+              }}
+            >
+              <input
+                ref={inputRef}
+                value={typed}
+                onChange={e => setTyped(e.target.value)}
+                disabled={checked}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder="Điền từ còn thiếu..."
+                className={cx(field, 'py-3 text-center text-lg font-semibold')}
+              />
+              {!checked && (
+                <div className="mt-3 flex justify-center gap-2">
+                  <button type="button" onClick={() => setShowHint(true)} className={btn.ghost}>
+                    <HelpCircle className="h-4 w-4" /> Gợi ý chữ cái
+                  </button>
+                  <button type="submit" disabled={!typed.trim()} className={btn.primary}>
+                    Kiểm tra
+                  </button>
+                </div>
+              )}
             </form>
           </>
         ) : (
           <>
-            <div className="mt-4 flex items-center justify-center gap-3">
-              {q.card.emoji && <span className="text-4xl">{q.card.emoji}</span>}
-              <p className="text-3xl font-bold tracking-tight">{q.prompt}</p>
-              {mode !== 'reverse' && <SpeakButton text={q.card.word} />}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <p className="font-display text-3xl font-bold tracking-tight">{q.prompt}</p>
+              {mode !== 'reverse' && (
+                <SpeakButton text={q.card.word} audioUs={q.card.audioUs} audioUk={q.card.audioUk} />
+              )}
             </div>
-            <div className="mt-6 grid gap-2">
+            {mode !== 'reverse' && <IpaText ipa={q.card.ipa} className="mt-1 inline-block text-sm" />}
+
+            <div className="mt-6 grid gap-2.5">
               {q.options.map((opt, n) => {
                 const isAnswer = opt === q.answer
                 const isGiven = opt === given
@@ -274,17 +450,23 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
                     disabled={checked}
                     onClick={() => submit(opt)}
                     className={cx(
-                      'flex items-center gap-3 rounded-xl px-4 py-3 text-left font-medium ring-1 transition',
-                      !checked && 'bg-white ring-slate-200 hover:bg-indigo-50 hover:ring-indigo-300',
-                      checked && isAnswer && 'bg-emerald-50 text-emerald-800 ring-emerald-300',
-                      checked && isGiven && !isAnswer && 'bg-rose-50 text-rose-700 ring-rose-300',
-                      checked && !isAnswer && !isGiven && 'bg-white opacity-50 ring-slate-200',
+                      'tactile-btn justify-start border px-4 py-3 text-left text-sm font-medium',
+                      !checked &&
+                        'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--accent-teal)]',
+                      checked &&
+                        isAnswer &&
+                        'border-[var(--accent-emerald)] bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald-ink)]',
+                      checked &&
+                        isGiven &&
+                        !isAnswer &&
+                        'shake-wrong border-[var(--accent-rose)] bg-[var(--accent-rose-soft)] text-[var(--accent-rose-ink)]',
+                      checked && !isAnswer && !isGiven && 'opacity-45 border-[var(--border-hairline)]',
                     )}
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-500">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--bg-subtle)] font-mono-ipa text-xs text-[var(--ink-muted)]">
                       {n + 1}
                     </span>
-                    {opt}
+                    <span className="flex-1">{opt}</span>
                   </button>
                 )
               })}
@@ -295,33 +477,38 @@ export function Quiz({ deckId, mode }: { deckId: string; mode: QuizMode }) {
         {checked && last && (
           <div
             className={cx(
-              'pop-in mt-5 rounded-2xl p-4 text-left',
-              last.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900',
+              'pop-in mt-5 rounded-2xl p-4 text-left text-sm',
+              last.ok
+                ? 'bg-[var(--accent-emerald-soft)] text-[var(--accent-emerald-ink)]'
+                : 'bg-[var(--accent-rose-soft)] text-[var(--accent-rose-ink)]',
             )}
           >
-            <p className="font-semibold">{last.ok ? '✓ Chính xác!' : '✗ Chưa đúng'}</p>
-            {!last.ok && mode === 'listen' && (
-              <p className="mt-1 text-sm">
-                Bạn viết: <span className="line-through">{last.given || '(bỏ trống)'}</span> → Đáp án:{' '}
-                <b>{q.card.word}</b>
+            <p className="flex items-center gap-1.5 font-bold">
+              {last.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+              {last.ok ? 'Chính xác!' : 'Chưa đúng'}
+            </p>
+            {!last.ok && isTextInputMode && (
+              <p className="mt-1">
+                Bạn nhập: <span className="line-through">{last.given || '(bỏ trống)'}</span> → Đáp án:{' '}
+                <b>{q.answer}</b>
               </p>
             )}
-            <p className="mt-1 text-sm">
-              <b>{q.card.word}</b>
-              {q.card.ipa && <span className="opacity-70"> /{q.card.ipa}/</span>} · {q.card.meaning}
+            <p className="mt-1">
+              <b>{q.card.word}</b>{' '}
+              {q.card.ipa && <span className="font-mono-ipa opacity-75">/{q.card.ipa}/</span>} · {q.card.meaning}
             </p>
-            {q.card.example && <p className="mt-1 text-sm italic opacity-80">{q.card.example}</p>}
+            {q.card.example && <p className="mt-1 text-xs italic opacity-85">{q.card.example}</p>}
           </div>
         )}
       </div>
 
       {checked && (
-        <button type="button" onClick={next} className={cx(btn.primary, 'mt-4 w-full py-3.5 text-base')}>
+        <button type="button" onClick={next} className={cx(btn.primary, 'w-full py-3.5 text-base')}>
           {i + 1 < questions.length ? 'Câu tiếp theo →' : 'Xem kết quả'}
         </button>
       )}
-      <p className="mt-3 hidden text-center text-xs text-slate-400 sm:block">
-        {mode === 'listen' ? 'Enter để kiểm tra / sang câu tiếp' : 'Phím 1–4 để chọn · Enter sang câu tiếp'}
+      <p className="hidden text-center text-xs text-[var(--ink-muted)] sm:block">
+        {isTextInputMode ? 'Enter để kiểm tra / sang câu tiếp' : 'Phím 1–4 để chọn · Enter sang câu tiếp'}
       </p>
     </div>
   )

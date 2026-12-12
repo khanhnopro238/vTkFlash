@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { computeStudentSummary } from './lib/stats'
 import {
   clearSyncedData,
   isPristine,
@@ -11,22 +12,20 @@ import {
   save,
   stableStringify,
   writeSnapshot,
-  type Snapshot,
+  type RawSnapshotLike,
 } from './lib/storage'
 import { supabase } from './lib/supabase'
 import { useStore } from './store'
-
-/*
- * Đồng bộ với Supabase (bảng public.user_data, mỗi tài khoản một dòng chứa toàn bộ dữ liệu dạng JSON).
- * Mỗi lần đồng bộ: tải bản trên mạng → gộp với bản trên máy → lưu lại cả hai nơi nếu có khác biệt.
- * Đồng bộ khi: đăng nhập, mở lại tab, và 2 giây sau mỗi thay đổi.
- */
+import type { SharedDeckRecord, UserProfileRecord, UserRole } from './types'
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error'
 
 interface Sync {
   configured: boolean
+  schemaReady: boolean
   user: User | null
+  role: UserRole
+  students: UserProfileRecord[]
   status: SyncStatus
   lastSync: number | null
   error: string
@@ -34,15 +33,29 @@ interface Sync {
   signUp: (email: string, password: string) => Promise<{ error?: string; needsConfirm?: boolean }>
   signOut: () => Promise<void>
   syncNow: () => void
+  refreshClass: () => Promise<void>
+  saveSharedDeck: (deck: Omit<SharedDeckRecord, 'owner_id' | 'updated_at'>) => Promise<string | null>
+  deleteSharedDeck: (deckId: string) => Promise<string | null>
 }
 
 const SyncContext = createContext<Sync | null>(null)
+
+function isMissingRelationErr(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null
+  const msg = e?.message ?? ''
+  return (
+    e?.code === 'PGRST205' ||
+    e?.code === '42P01' ||
+    e?.code === '42883' ||
+    /user_profiles|shared_decks|claim_teacher_if_none/i.test(msg)
+  )
+}
 
 function describe(err: unknown): string {
   const e = err as { message?: string; code?: string } | null
   const msg = e?.message ?? String(err)
   if (e?.code === 'PGRST205' || e?.code === '42P01' || /user_data/.test(msg))
-    return 'Chưa có bảng user_data trên Supabase. Hãy chạy file supabase/schema.sql trong SQL Editor.'
+    return 'Chưa có bảng trên Supabase. Hãy chạy file supabase/schema.sql trong SQL Editor.'
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return 'Không kết nối được mạng, sẽ thử lại sau.'
   return msg
 }
@@ -58,69 +71,175 @@ function authMessage(msg: string): string {
 }
 
 export function SyncProvider({ children }: { children: ReactNode }) {
-  const { reload } = useStore()
+  const { reload, setSharedDecks, decks, progress, log, profile } = useStore()
   const [user, setUser] = useState<User | null>(null)
+  const [role, setRole] = useState<UserRole>('student')
+  const [schemaReady, setSchemaReady] = useState(true)
+  const [students, setStudents] = useState<UserProfileRecord[]>([])
   const [status, setStatus] = useState<SyncStatus>('idle')
   const [lastSync, setLastSync] = useState<number | null>(null)
   const [error, setError] = useState('')
+
   const userRef = useRef<User | null>(null)
   const reloadRef = useRef(reload)
   reloadRef.current = reload
+
+  const summarySourceRef = useRef({ decks, progress, log, profile })
+  summarySourceRef.current = { decks, progress, log, profile }
+
   const engine = useRef({ running: false, pending: false, lastJson: '', lastPull: 0, timer: 0 })
 
-  const sync = useCallback(async (force = false) => {
-    const u = userRef.current
-    if (!supabase || !u) return
-    const e = engine.current
-    if (e.running) {
-      e.pending = true
-      return
-    }
-    if (!force && stableStringify(readSnapshot()) === e.lastJson) return
-    e.running = true
-    setStatus('syncing')
-    try {
-      const { data, error: fetchErr } = await supabase.from('user_data').select('data').eq('user_id', u.id).maybeSingle()
-      if (fetchErr) throw fetchErr
-      const remote = (data?.data ?? null) as Snapshot | null
-      // Đọc bản trên máy SAU khi tải xong, để không mất thao tác vừa làm trong lúc chờ mạng
-      const local = readSnapshot()
-      const owner = load<string | null>(KEY.syncUser, null)
-      let merged: Snapshot
-      if (!remote?.v) merged = local
-      else if (owner !== u.id && isPristine(local)) merged = mergeSnapshots(remote, remote)
-      else merged = mergeSnapshots(remote, local)
+  const loadMultiUserContext = useCallback(
+    async (u: User) => {
+      if (!supabase) return
+      try {
+        // 1) Đảm bảo row trong user_profiles tồn tại
+        const { profile: activeProf, decks: curDecks, progress: curProg, log: curLog } = summarySourceRef.current
+        const allCards = curDecks.flatMap(d => d.cards)
+        const summary = computeStudentSummary(allCards, curProg, curLog)
 
-      const mergedJson = stableStringify(merged)
-      if (mergedJson !== stableStringify(local)) {
-        writeSnapshot(merged)
-        reloadRef.current()
+        const { data: existingProf, error: profErr } = await supabase
+          .from('user_profiles')
+          .select('user_id, role')
+          .eq('user_id', u.id)
+          .maybeSingle()
+
+        if (profErr) {
+          if (isMissingRelationErr(profErr)) {
+            setSchemaReady(false)
+            return
+          }
+          throw profErr
+        }
+        setSchemaReady(true)
+
+        if (!existingProf) {
+          await supabase.from('user_profiles').insert({
+            user_id: u.id,
+            email: u.email ?? '',
+            display_name: activeProf.name || u.email?.split('@')[0] || 'Người học',
+            role: 'student',
+            track: activeProf.track,
+            summary,
+            updated_at: new Date().toISOString(),
+          })
+        } else {
+          await supabase
+            .from('user_profiles')
+            .update({
+              email: u.email ?? '',
+              display_name: activeProf.name || u.email?.split('@')[0] || 'Người học',
+              track: activeProf.track,
+              summary,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', u.id)
+        }
+
+        // 2) Tài khoản đầu tiên tự nhận quyền teacher nếu hệ thống chưa có teacher nào
+        const { data: claimedRole, error: rpcErr } = await supabase.rpc('claim_teacher_if_none')
+        const effectiveRole: UserRole =
+          !rpcErr && (claimedRole === 'teacher' || claimedRole === 'student')
+            ? claimedRole
+            : existingProf?.role === 'teacher'
+              ? 'teacher'
+              : 'student'
+        setRole(effectiveRole)
+
+        // 3) Tải bộ từ giáo viên giao
+        const { data: sharedRows, error: sharedErr } = await supabase
+          .from('shared_decks')
+          .select('*')
+          .order('updated_at', { ascending: false })
+
+        if (!sharedErr && Array.isArray(sharedRows)) {
+          setSharedDecks(sharedRows as SharedDeckRecord[])
+        }
+
+        // 4) Nếu là giáo viên, tải danh sách học sinh
+        if (effectiveRole === 'teacher') {
+          const { data: studentRows, error: stErr } = await supabase
+            .from('user_profiles')
+            .select('*')
+            .neq('user_id', u.id)
+            .order('updated_at', { ascending: false })
+          if (!stErr && Array.isArray(studentRows)) {
+            setStudents(studentRows as UserProfileRecord[])
+          }
+        } else {
+          setStudents([])
+        }
+      } catch (err) {
+        if (isMissingRelationErr(err)) {
+          setSchemaReady(false)
+        }
       }
-      if (!remote?.v || mergedJson !== stableStringify(mergeSnapshots(remote, remote))) {
-        const { error: upErr } = await supabase
+    },
+    [setSharedDecks],
+  )
+
+  const sync = useCallback(
+    async (force = false) => {
+      const u = userRef.current
+      if (!supabase || !u) return
+      const e = engine.current
+      if (e.running) {
+        e.pending = true
+        return
+      }
+      if (!force && stableStringify(readSnapshot()) === e.lastJson) return
+      e.running = true
+      setStatus('syncing')
+      try {
+        const { data, error: fetchErr } = await supabase
           .from('user_data')
-          .upsert({ user_id: u.id, data: merged, updated_at: new Date().toISOString() })
-        if (upErr) throw upErr
-      }
-      save(KEY.syncUser, u.id)
-      e.lastJson = mergedJson
-      e.lastPull = Date.now()
-      setLastSync(Date.now())
-      setStatus('synced')
-      setError('')
-    } catch (err) {
-      setStatus('error')
-      setError(describe(err))
-    } finally {
-      e.running = false
-      if (e.pending) {
-        e.pending = false
-        void sync()
-      }
-    }
-  }, [])
+          .select('data')
+          .eq('user_id', u.id)
+          .maybeSingle()
+        if (fetchErr) throw fetchErr
+        const remote = (data?.data ?? null) as RawSnapshotLike | null
+        const local = readSnapshot()
+        const owner = load<string | null>(KEY.syncUser, null)
 
-  // Theo dõi đăng nhập / đăng xuất
+        let merged
+        if (!remote?.v) merged = local
+        else if (owner !== u.id && isPristine(local)) merged = mergeSnapshots(remote, remote)
+        else merged = mergeSnapshots(remote, local)
+
+        const mergedJson = stableStringify(merged)
+        if (mergedJson !== stableStringify(local)) {
+          writeSnapshot(merged)
+          reloadRef.current()
+        }
+        if (!remote?.v || mergedJson !== stableStringify(mergeSnapshots(remote, remote))) {
+          const { error: upErr } = await supabase
+            .from('user_data')
+            .upsert({ user_id: u.id, data: merged, updated_at: new Date().toISOString() })
+          if (upErr) throw upErr
+        }
+        save(KEY.syncUser, u.id)
+        e.lastJson = mergedJson
+        e.lastPull = Date.now()
+        setLastSync(Date.now())
+        setStatus('synced')
+        setError('')
+
+        // Cập nhật hồ sơ lớp học & bộ từ chia sẻ
+        await loadMultiUserContext(u)
+      } catch (err) {
+        setStatus('error')
+        setError(describe(err))
+      } finally {
+        e.running = false
+        if (e.pending) {
+          e.pending = false
+          void sync()
+        }
+      }
+    },
+    [loadMultiUserContext],
+  )
+
   useEffect(() => {
     if (!supabase) return
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -130,24 +249,23 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setUser(u)
       if (!u) {
         setStatus('idle')
+        setRole('student')
+        setStudents([])
         return
       }
       if (prev?.id !== u.id) {
-        // Dữ liệu trên máy thuộc tài khoản khác → xoá trước khi tải dữ liệu của tài khoản này
         const owner = load<string | null>(KEY.syncUser, null)
         if (owner && owner !== u.id) {
           clearSyncedData()
           reloadRef.current()
         }
         engine.current.lastJson = ''
-        // Không gọi Supabase trực tiếp trong callback này (khuyến cáo của supabase-js)
         setTimeout(() => void sync(true), 0)
       }
     })
     return () => sub.subscription.unsubscribe()
   }, [sync])
 
-  // Đồng bộ 2 giây sau mỗi thay đổi
   useEffect(
     () =>
       onStorageChange(() => {
@@ -158,7 +276,6 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [sync],
   )
 
-  // Mở lại tab → kéo dữ liệu mới; rời tab → đẩy ngay thay đổi đang chờ
   useEffect(() => {
     const onVisibility = () => {
       if (!userRef.current) return
@@ -196,16 +313,55 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     await sync()
     await supabase.auth.signOut()
     clearSyncedData()
+    setSharedDecks([])
+    setStudents([])
+    setRole('student')
     engine.current.lastJson = ''
     reloadRef.current()
     setLastSync(null)
-  }, [sync])
+  }, [sync, setSharedDecks])
 
   const syncNow = useCallback(() => void sync(true), [sync])
 
+  const refreshClass = useCallback(async () => {
+    if (userRef.current) await loadMultiUserContext(userRef.current)
+  }, [loadMultiUserContext])
+
+  const saveSharedDeck = useCallback(
+    async (deck: Omit<SharedDeckRecord, 'owner_id' | 'updated_at'>): Promise<string | null> => {
+      const u = userRef.current
+      if (!supabase || !u) return 'Bạn cần đăng nhập để giao bài.'
+      const payload = {
+        ...deck,
+        owner_id: u.id,
+        updated_at: new Date().toISOString(),
+      }
+      const { error: err } = await supabase.from('shared_decks').upsert(payload)
+      if (err) return describe(err)
+      await loadMultiUserContext(u)
+      return null
+    },
+    [loadMultiUserContext],
+  )
+
+  const deleteSharedDeck = useCallback(
+    async (deckId: string): Promise<string | null> => {
+      const u = userRef.current
+      if (!supabase || !u) return 'Bạn cần đăng nhập.'
+      const { error: err } = await supabase.from('shared_decks').delete().eq('id', deckId)
+      if (err) return describe(err)
+      await loadMultiUserContext(u)
+      return null
+    },
+    [loadMultiUserContext],
+  )
+
   const value: Sync = {
     configured: !!supabase,
+    schemaReady,
     user,
+    role,
+    students,
     status,
     lastSync,
     error,
@@ -213,7 +369,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     signUp,
     signOut,
     syncNow,
+    refreshClass,
+    saveSharedDeck,
+    deleteSharedDeck,
   }
+
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>
 }
 

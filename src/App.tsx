@@ -1,37 +1,83 @@
-import type { ReactNode } from 'react'
-import { cx } from './components/ui'
+import {
+  BookOpen,
+  BookText,
+  Cloud,
+  FolderPlus,
+  Home as HomeIcon,
+  Library,
+  Moon,
+  Search,
+  Settings as SettingsIcon,
+  Sun,
+  User,
+} from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { CommandSearch } from './components/CommandSearch'
+import { isFormTarget, cx } from './components/ui'
+import { WordDrawer } from './components/WordDrawer'
+import { AppUIProvider, useAppUI } from './context/AppUIContext'
 import { useRoute } from './lib/router'
-import { AddWords } from './pages/AddWords'
-import { DeckView } from './pages/DeckView'
 import { Decks } from './pages/Decks'
+import { DeckView } from './pages/DeckView'
 import { Home } from './pages/Home'
-import { Present } from './pages/Present'
+import { Learn } from './pages/Learn'
+import { Match } from './pages/Match'
 import { parseMode, Quiz } from './pages/Quiz'
+import { Reader } from './pages/Reader'
 import { Settings } from './pages/Settings'
+import { Studio } from './pages/Studio'
 import { Study } from './pages/Study'
 import { useStore } from './store'
 import { useSync } from './sync'
-import { TRACK_LABEL } from './types'
 
 const NAV = [
-  { href: '#/', key: '', label: 'Trang chủ', icon: '🏠' },
-  { href: '#/decks', key: 'decks', label: 'Bộ từ', icon: '📚' },
-  { href: '#/add', key: 'add', label: 'Thêm từ', icon: '➕' },
-  { href: '#/settings', key: 'settings', label: 'Cài đặt', icon: '⚙️' },
+  { href: '#/', key: '', label: 'Hôm nay', Icon: HomeIcon },
+  { href: '#/decks', key: 'decks', label: 'Kho từ', Icon: Library },
+  { href: '#/reader', key: 'reader', label: 'Đọc & Tra', Icon: BookText },
+  { href: '#/studio', key: 'studio', label: 'Quản lý', Icon: FolderPlus },
+  { href: '#/settings', key: 'settings', label: 'Cài đặt', Icon: SettingsIcon },
 ]
 
-export default function App() {
+function Shell() {
   const route = useRoute()
-  const { profile, profiles, switchProfile } = useStore()
-  const { configured, user, status } = useSync()
+  const { profile, profiles, switchProfile, updateProfile } = useStore()
+  const { configured, user, role, status } = useSync()
+  const { openSearch } = useAppUI()
+
   const section = route.parts[0] ?? ''
   const q = route.query
   const sessionKey = `${profile.id}|${q.toString()}`
-  const focusMode = section === 'study' || section === 'quiz' || section === 'present'
-  const navKey = focusMode || section === 'deck' ? 'decks' : section
+  const focusMode = section === 'study' || section === 'quiz' || section === 'learn' || section === 'match'
+
+  const effectiveSection = section === 'present' ? 'decks' : section === 'add' ? 'studio' : section
+  const navKey = focusMode || effectiveSection === 'deck' ? 'decks' : effectiveSection
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        openSearch()
+      } else if (e.key === '/' && !isFormTarget(e.target) && !focusMode) {
+        e.preventDefault()
+        openSearch()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openSearch, focusMode])
+
+  const isDark =
+    profile.theme === 'dark' ||
+    (profile.theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+
+  function toggleTheme() {
+    updateProfile({ theme: isDark ? 'light' : 'dark' })
+  }
 
   let page: ReactNode
-  switch (section) {
+  switch (effectiveSection) {
     case 'decks':
       page = <Decks key={profile.id} />
       break
@@ -41,14 +87,20 @@ export default function App() {
     case 'study':
       page = <Study key={sessionKey} deckId={q.get('deck')} more={q.has('more')} />
       break
+    case 'learn':
+      page = <Learn key={sessionKey} deckId={q.get('deck')} />
+      break
     case 'quiz':
       page = <Quiz key={sessionKey} deckId={q.get('deck') ?? ''} mode={parseMode(q.get('mode'))} />
       break
-    case 'present':
-      page = <Present key={sessionKey} deckId={q.get('deck') ?? ''} />
+    case 'match':
+      page = <Match key={sessionKey} deckId={q.get('deck') ?? ''} />
       break
-    case 'add':
-      page = <AddWords key={profile.id} />
+    case 'reader':
+      page = <Reader initialTab={q.get('tab') === 'ipa' ? 'ipa' : 'reader'} />
+      break
+    case 'studio':
+      page = <Studio key={profile.id} initialTab={q.get('tab') === 'class' ? 'class' : 'words'} />
       break
     case 'settings':
       page = <Settings />
@@ -58,76 +110,138 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-          <a href="#/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight">
-            <span className="text-xl">📖</span>
-            <span>Từ Vựng</span>
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
+          <a href="#/" className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-teal)] text-white shadow-[0_2px_0_0_var(--accent-teal-lip)]">
+              <BookOpen className="h-4 w-4" />
+            </span>
+            <span className="font-display text-lg font-bold tracking-tight">LexiCraft</span>
           </a>
-          <nav className="ml-2 hidden gap-0.5 sm:flex">
-            {NAV.map(n => (
+
+          <nav className="ml-2 hidden gap-1 md:flex">
+            {NAV.map(n => {
+              const Icon = n.Icon
+              const active = navKey === n.key
+              return (
+                <a
+                  key={n.key}
+                  href={n.href}
+                  className={cx(
+                    'inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-semibold transition',
+                    active
+                      ? 'bg-[var(--accent-teal-soft)] text-[var(--accent-teal-ink)]'
+                      : 'text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]',
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {n.label}
+                </a>
+              )
+            })}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={openSearch}
+              title="Tìm từ vựng (Ctrl+K)"
+              className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 text-xs font-semibold text-[var(--ink-primary)] transition hover:border-[var(--accent-teal)] cursor-pointer"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Tìm từ...</span>
+              <kbd className="hidden rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-ipa text-[10px] text-[var(--ink-muted)] xl:inline">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              aria-label="Đổi giao diện sáng tối"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] transition hover:border-[var(--accent-teal)] cursor-pointer"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {configured && (
+              <a
+                href="#/settings"
+                title={user ? `${user.email} (${role === 'teacher' ? 'Giáo viên' : 'Học sinh'})` : 'Đăng nhập Supabase'}
+                className={cx(
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold transition',
+                  user
+                    ? status === 'error'
+                      ? 'border-[var(--accent-rose)]/40 bg-[var(--accent-rose-soft)] text-[var(--accent-rose-ink)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--accent-teal-soft)] text-[var(--accent-teal-ink)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:border-[var(--accent-teal)]',
+                )}
+              >
+                {user ? <Cloud className="h-3.5 w-3.5 shrink-0" /> : <User className="h-3.5 w-3.5 shrink-0" />}
+                <span className="hidden sm:inline">
+                  {user ? (role === 'teacher' ? 'Giáo viên' : 'Học sinh') : 'Đăng nhập'}
+                </span>
+              </a>
+            )}
+
+            {!user && profiles.length > 1 && (
+              <select
+                aria-label="Chọn hồ sơ học cục bộ"
+                value={profile.id}
+                onChange={e => {
+                  switchProfile(e.target.value)
+                  e.target.blur()
+                }}
+                className="h-9 max-w-[140px] shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-0 text-xs font-semibold leading-9 text-[var(--ink-primary)] outline-none"
+              >
+                {profiles.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name || 'Khách'} · {p.track === 'ielts' ? 'IELTS' : 'Giao tiếp'}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className={cx('mx-auto max-w-4xl px-4 py-6', focusMode ? 'pb-12' : 'pb-28 md:pb-14')}>{page}</main>
+
+      {!focusMode && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+          {NAV.map(n => {
+            const Icon = n.Icon
+            const active = navKey === n.key
+            return (
               <a
                 key={n.key}
                 href={n.href}
                 className={cx(
-                  'whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition',
-                  navKey === n.key ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100',
+                  'flex flex-col items-center gap-1 py-2 text-[11px] font-semibold transition',
+                  active ? 'text-[var(--accent-teal-ink)]' : 'text-[var(--ink-muted)]',
                 )}
               >
-                {n.label}
+                <Icon className="h-5 w-5" />
+                <span>{n.label}</span>
               </a>
-            ))}
-          </nav>
-          {configured && (
-            <a
-              href="#/settings"
-              title={user ? `Đã đăng nhập: ${user.email}` : 'Đăng nhập để đồng bộ'}
-              className="ml-auto flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm text-slate-500 hover:bg-slate-100"
-            >
-              <span>{user ? (status === 'error' ? '⚠️' : '☁️') : '👤'}</span>
-              {!user && <span className="hidden lg:inline">Đăng nhập</span>}
-            </a>
-          )}
-          <label className={cx('flex shrink-0 items-center gap-2 text-sm', !configured && 'ml-auto')}>
-            <span className="hidden whitespace-nowrap text-slate-500 lg:inline">Người học</span>
-            <select
-              value={profile.id}
-              onChange={e => {
-                switchProfile(e.target.value)
-                e.target.blur() // để phím tắt (Space, mũi tên) không đổi nhầm người học
-              }}
-              className="max-w-[150px] rounded-lg bg-slate-100 px-2 py-1.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              {profiles.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name || 'Chưa đặt tên'} · {TRACK_LABEL[p.track]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </header>
-
-      <main className={cx('mx-auto max-w-3xl px-4 py-6', focusMode ? 'pb-10' : 'pb-28 sm:pb-12')}>{page}</main>
-
-      {!focusMode && (
-        <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-          {NAV.map(n => (
-            <a
-              key={n.key}
-              href={n.href}
-              className={cx(
-                'flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium',
-                navKey === n.key ? 'text-indigo-700' : 'text-slate-500',
-              )}
-            >
-              <span className="text-lg leading-none">{n.icon}</span>
-              {n.label}
-            </a>
-          ))}
+            )
+          })}
         </nav>
       )}
+
+      <WordDrawer />
+      <CommandSearch />
     </div>
+  )
+}
+
+export default function App() {
+  const { cardsById } = useStore()
+  return (
+    <AppUIProvider cardsById={cardsById}>
+      <Shell />
+    </AppUIProvider>
   )
 }

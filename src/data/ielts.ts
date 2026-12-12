@@ -8,7 +8,7 @@ import { makeDeck } from './parse'
 export const ieltsDecks = [
   makeDeck(
     'ielts',
-    { id: 'ielts-verbs', title: 'Động từ học thuật', description: 'Động từ hay gặp trong Reading và Writing', icon: '🧠' },
+    { id: 'ielts-verbs', title: 'Động từ học thuật', description: 'Động từ hay gặp trong Reading và Writing', icon: 'brain', level: 'B2' },
     `
 analyse|ˈæn.əl.aɪz|v|phân tích|Researchers analysed data from over 2,000 patients.|examine, study, investigate
 assess|əˈses|v|đánh giá|It is difficult to assess the long-term impact of the policy.|evaluate, judge, measure
@@ -34,7 +34,7 @@ undergo|ˌʌn.dəˈɡəʊ|v|trải qua|The city has undergone major changes in r
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-academic', title: 'Từ học thuật cốt lõi', description: 'Danh từ và tính từ học thuật dùng ở mọi chủ đề', icon: '📚' },
+    { id: 'ielts-academic', title: 'Từ học thuật cốt lõi', description: 'Danh từ và tính từ học thuật dùng ở mọi chủ đề', icon: 'book-open', level: 'B2' },
     `
 approach|əˈprəʊtʃ|n|cách tiếp cận, phương pháp|We need a new approach to tackling obesity.|method, strategy, way
 aspect|ˈæs.pekt|n|khía cạnh|Cost is an important aspect of the decision.|feature, element, side
@@ -60,7 +60,7 @@ potential|pəˈten.ʃəl|adj|tiềm năng, có thể xảy ra|The new drug has p
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-linking', title: 'Từ nối & trạng từ', description: 'Nhận ra mạch lập luận trong Reading, viết mạch lạc trong Writing', icon: '🔗' },
+    { id: 'ielts-linking', title: 'Từ nối & trạng từ', description: 'Nhận ra mạch lập luận trong Reading, viết mạch lạc trong Writing', icon: 'link', level: 'B2' },
     `
 consequently|ˈkɒn.sɪ.kwənt.li|adv|do đó, vì vậy|He missed the bus and consequently arrived late.|as a result, therefore, thus
 furthermore|ˌfɜː.ðəˈmɔː|adv|hơn nữa|The plan is expensive. Furthermore, it is unpopular.|moreover, in addition, besides
@@ -86,7 +86,7 @@ due to|ˈdʒuː tuː|phr|do, bởi vì|The flight was cancelled due to bad weath
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-environment', title: 'Môi trường', description: 'Chủ đề xuất hiện rất thường xuyên ở cả 4 kỹ năng', icon: '🌍' },
+    { id: 'ielts-environment', title: 'Môi trường', description: 'Chủ đề xuất hiện rất thường xuyên ở cả 4 kỹ năng', icon: 'globe', level: 'B2' },
     `
 emission|iˈmɪʃ.ən|n|khí thải, sự phát thải|Cars are a major source of carbon emissions.|discharge, release, output
 deforestation|diːˌfɒr.ɪˈsteɪ.ʃən|n|nạn phá rừng|Deforestation threatens many animal species.|logging, forest clearance, tree felling
@@ -112,7 +112,7 @@ pollutant|pəˈluː.tənt|n|chất gây ô nhiễm|Air pollutants can cause brea
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-education', title: 'Giáo dục', description: 'Trường học, đại học, phương pháp học', icon: '🎓' },
+    { id: 'ielts-education', title: 'Giáo dục', description: 'Trường học, đại học, phương pháp học', icon: 'graduation-cap', level: 'B2' },
     `
 curriculum|kəˈrɪk.jə.ləm|n|chương trình giảng dạy|Coding is now part of the national curriculum.|syllabus, course of study, programme
 tuition|tʃuˈɪʃ.ən|n|học phí; sự giảng dạy|University tuition fees have risen sharply.|fees, teaching, instruction
@@ -138,7 +138,7 @@ assessment|əˈses.mənt|n|sự đánh giá, bài kiểm tra|Continuous assessme
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-tech', title: 'Công nghệ & truyền thông', description: 'Công nghệ, mạng xã hội, báo chí', icon: '💻' },
+    { id: 'ielts-tech', title: 'Công nghệ & truyền thông', description: 'Công nghệ, mạng xã hội, báo chí', icon: 'cpu', level: 'B2' },
     `
 innovation|ˌɪn.əˈveɪ.ʃən|n|sự đổi mới, cải tiến|Technological innovation drives economic growth.|invention, advance, breakthrough
 breakthrough|ˈbreɪk.θruː|n|bước đột phá|Scientists have made a breakthrough in cancer research.|discovery, advance, development
@@ -164,7 +164,7 @@ artificial intelligence|ˌɑː.tɪ.fɪʃ.əl ɪnˈtel.ɪ.dʒəns|n|trí tuệ nh
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-health', title: 'Sức khoẻ', description: 'Bệnh tật, lối sống, y tế', icon: '🩺' },
+    { id: 'ielts-health', title: 'Sức khoẻ', description: 'Bệnh tật, lối sống, y tế', icon: 'heart-pulse', level: 'B2' },
     `
 obesity|əʊˈbiː.sə.ti|n|béo phì|Childhood obesity is a growing problem.|being overweight, excess weight, corpulence
 sedentary|ˈsed.ən.tər.i|adj|ít vận động|A sedentary lifestyle increases the risk of disease.|inactive, desk-bound, physically inactive
@@ -190,7 +190,7 @@ balanced diet|ˌbæl.ənst ˈdaɪ.ət|n|chế độ ăn cân bằng|A balanced d
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-work', title: 'Công việc & kinh tế', description: 'Việc làm, doanh nghiệp, tiền tệ', icon: '💼' },
+    { id: 'ielts-work', title: 'Công việc & kinh tế', description: 'Việc làm, doanh nghiệp, tiền tệ', icon: 'briefcase', level: 'B2' },
     `
 recruit|rɪˈkruːt|v|tuyển dụng|The company plans to recruit 50 new staff.|hire, employ, take on
 redundancy|rɪˈdʌn.dən.si|n|sự cắt giảm nhân sự|Hundreds of workers face redundancy.|dismissal, job loss, lay-off
@@ -216,7 +216,7 @@ job satisfaction|ˈdʒɒb ˌsæt.ɪsˈfæk.ʃən|n|sự hài lòng trong công v
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-society', title: 'Xã hội & chính phủ', description: 'Đô thị, luật pháp, tội phạm, dân số', icon: '🏛️' },
+    { id: 'ielts-society', title: 'Xã hội & chính phủ', description: 'Đô thị, luật pháp, tội phạm, dân số', icon: 'landmark', level: 'C1' },
     `
 urbanisation|ˌɜː.bən.aɪˈzeɪ.ʃən|n|đô thị hoá|Rapid urbanisation has put pressure on housing.|urban growth, city expansion, urban development
 infrastructure|ˈɪn.frəˌstrʌk.tʃə|n|cơ sở hạ tầng|The country needs to improve its road infrastructure.|facilities, public works, foundation
@@ -242,7 +242,7 @@ ageing population|ˌeɪ.dʒɪŋ ˌpɒp.jəˈleɪ.ʃən|n|dân số già hoá|An 
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-science', title: 'Khoa học & nghiên cứu', description: 'Ngôn ngữ của các bài Reading học thuật', icon: '🔬' },
+    { id: 'ielts-science', title: 'Khoa học & nghiên cứu', description: 'Ngôn ngữ của các bài Reading học thuật', icon: 'microscope', level: 'C1' },
     `
 conduct|kənˈdʌkt|v|tiến hành|Scientists conducted a survey of 1,000 adults.|carry out, perform, do
 findings|ˈfaɪn.dɪŋz|n|kết quả nghiên cứu|The findings were published in a medical journal.|results, conclusions, discoveries
@@ -268,7 +268,7 @@ methodology|ˌmeθ.əˈdɒl.ə.dʒi|n|phương pháp luận|The researchers expl
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-spelling', title: 'Listening: từ hay sai chính tả', description: 'Luyện bằng "Nghe & viết", sai chính tả là mất điểm', icon: '🎧' },
+    { id: 'ielts-spelling', title: 'Listening: từ hay sai chính tả', description: 'Luyện bằng "Nghe & viết", sai chính tả là mất điểm', icon: 'headphones', level: 'B2' },
     `
 accommodation|əˌkɒm.əˈdeɪ.ʃən|n|chỗ ở|The price includes flights and accommodation.|housing, lodging, place to stay
 environment|ɪnˈvaɪ.rən.mənt|n|môi trường|We should do more to protect the environment.|surroundings, nature, ecosystem
@@ -298,7 +298,7 @@ neighbourhood|ˈneɪ.bə.hʊd|n|khu phố|It's a quiet neighbourhood with good s
   ),
   makeDeck(
     'ielts',
-    { id: 'ielts-trends', title: 'Mô tả xu hướng & số liệu', description: 'Writing Task 1, cũng hay gặp ở Listening', icon: '📈' },
+    { id: 'ielts-trends', title: 'Mô tả xu hướng & số liệu', description: 'Writing Task 1, cũng hay gặp ở Listening', icon: 'trending-up', level: 'B2' },
     `
 fluctuate|ˈflʌk.tʃu.eɪt|v|dao động|Oil prices fluctuated throughout the year.|vary, rise and fall, go up and down
 plummet|ˈplʌm.ɪt|v|giảm mạnh, lao dốc|Sales plummeted by 40% in 2020.|plunge, drop sharply, collapse

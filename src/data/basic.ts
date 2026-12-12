@@ -8,7 +8,7 @@ import { makeDeck } from './parse'
 export const basicDecks = [
   makeDeck(
     'basic',
-    { id: 'basic-greetings', title: 'Chào hỏi & giới thiệu', description: 'Câu chào, hỏi tên, hỏi thăm', icon: '👋' },
+    { id: 'basic-greetings', title: 'Chào hỏi & giới thiệu', description: 'Câu chào, hỏi tên, hỏi thăm', icon: 'hand', level: 'A1' },
     `
 hello|həˈloʊ|interj|xin chào|Hello! How are you?|👋
 hi|haɪ|interj|chào (thân mật)|Hi, I'm Tom.|🙋
@@ -32,7 +32,7 @@ You're welcome.||phr|Không có gì (đáp lại lời cảm ơn).|— Thank you
   ),
   makeDeck(
     'basic',
-    { id: 'basic-family', title: 'Gia đình', description: 'Thành viên trong gia đình', icon: '👨‍👩‍👧' },
+    { id: 'basic-family', title: 'Gia đình', description: 'Thành viên trong gia đình', icon: 'users', level: 'A1' },
     `
 family|ˈfæm.əl.i|n|gia đình|I have a big family.|👨‍👩‍👧‍👦
 mom|mɑːm|n|mẹ|My mom is a teacher.|👩
@@ -56,7 +56,7 @@ How many people are there in your family?||phr|Gia đình bạn có mấy ngư�
   ),
   makeDeck(
     'basic',
-    { id: 'basic-routine', title: 'Hoạt động hằng ngày', description: 'Thói quen, giờ giấc, trạng từ tần suất', icon: '⏰' },
+    { id: 'basic-routine', title: 'Hoạt động hằng ngày', description: 'Thói quen, giờ giấc, trạng từ tần suất', icon: 'clock', level: 'A1' },
     `
 wake up|ˌweɪk ˈʌp|phr|thức dậy|I wake up at 6 a.m.|⏰
 get up|ˌɡet ˈʌp|phr|ra khỏi giường|I get up at 6:15.|🛏️
@@ -81,7 +81,7 @@ What do you do after school?||phr|Bạn làm gì sau giờ học?|— I usually 
   ),
   makeDeck(
     'basic',
-    { id: 'basic-food', title: 'Đồ ăn & thức uống', description: 'Món ăn, đồ uống, đói, khát', icon: '🍔' },
+    { id: 'basic-food', title: 'Đồ ăn & thức uống', description: 'Món ăn, đồ uống, đói, khát', icon: 'utensils', level: 'A1' },
     `
 rice|raɪs|n|cơm, gạo|We eat rice every day.|🍚
 bread|bred|n|bánh mì|I have bread and eggs for breakfast.|🍞
@@ -107,7 +107,7 @@ I'm hungry. Let's get something to eat.||phr|Mình đói rồi. Đi ăn gì đi.
   ),
   makeDeck(
     'basic',
-    { id: 'basic-restaurant', title: 'Nhà hàng & quán cà phê', description: 'Gọi món, thanh toán kiểu Mỹ', icon: '☕' },
+    { id: 'basic-restaurant', title: 'Nhà hàng & quán cà phê', description: 'Gọi món, thanh toán kiểu Mỹ', icon: 'coffee', level: 'A2' },
     `
 menu|ˈmen.juː|n|thực đơn|Can I see the menu, please?|📋
 order|ˈɔːr.dɚ|v|gọi món|Are you ready to order?|📝
@@ -129,7 +129,7 @@ Can I pay by card?||phr|Tôi trả bằng thẻ được không?|— Sure, go ah
   ),
   makeDeck(
     'basic',
-    { id: 'basic-shopping', title: 'Mua sắm', description: 'Giá cả, quần áo, thanh toán', icon: '🛍️' },
+    { id: 'basic-shopping', title: 'Mua sắm', description: 'Giá cả, quần áo, thanh toán', icon: 'shopping-bag', level: 'A1' },
     `
 buy|baɪ|v|mua|I want to buy a new phone.|🛒
 price|praɪs|n|giá|What's the price of this bag?|🏷️
@@ -153,7 +153,7 @@ I'll take it.||phr|Tôi lấy cái này.|— Great! Cash or card?|💬
   ),
   makeDeck(
     'basic',
-    { id: 'basic-hobbies', title: 'Sở thích & thời gian rảnh', description: 'Thể thao, âm nhạc, giải trí', icon: '🎮' },
+    { id: 'basic-hobbies', title: 'Sở thích & thời gian rảnh', description: 'Thể thao, âm nhạc, giải trí', icon: 'gamepad-2', level: 'A2' },
     `
 play soccer|ˌpleɪ ˈsɑː.kɚ|phr|đá bóng|We play soccer after school.|⚽
 play basketball|ˌpleɪ ˈbæs.kət.bɑːl|phr|chơi bóng rổ|He plays basketball every weekend.|🏀
@@ -177,7 +177,7 @@ I'm into music.||phr|Mình mê âm nhạc.|— Me too! What kind of music?|💬
   ),
   makeDeck(
     'basic',
-    { id: 'basic-weather', title: 'Thời tiết & mùa', description: 'Nắng, mưa, nóng, lạnh, bốn mùa', icon: '☀️' },
+    { id: 'basic-weather', title: 'Thời tiết & mùa', description: 'Nắng, mưa, nóng, lạnh, bốn mùa', icon: 'sun', level: 'A1' },
     `
 weather|ˈweð.ɚ|n|thời tiết|The weather is nice today.|🌤️
 sunny|ˈsʌn.i|adj|nắng|It's sunny and warm.|☀️
@@ -201,7 +201,7 @@ What's your favorite season?||phr|Bạn thích mùa nào nhất?|— I like fall
   ),
   makeDeck(
     'basic',
-    { id: 'basic-places', title: 'Địa điểm trong thành phố', description: 'Trường, bệnh viện, cửa hàng...', icon: '🏙️' },
+    { id: 'basic-places', title: 'Địa điểm trong thành phố', description: 'Trường, bệnh viện, cửa hàng...', icon: 'building-2', level: 'A2' },
     `
 school|skuːl|n|trường học|My school is near my house.|🏫
 hospital|ˈhɑː.spɪ.təl|n|bệnh viện|The hospital is on Main Street.|🏥
@@ -223,7 +223,7 @@ Is there a supermarket near here?||phr|Gần đây có siêu thị không?|— Y
   ),
   makeDeck(
     'basic',
-    { id: 'basic-directions', title: 'Chỉ đường & phương tiện', description: 'Rẽ trái, rẽ phải, đi bằng gì', icon: '🧭' },
+    { id: 'basic-directions', title: 'Chỉ đường & phương tiện', description: 'Rẽ trái, rẽ phải, đi bằng gì', icon: 'compass', level: 'A2' },
     `
 car|kɑːr|n|ô tô|My dad drives a car to work.|🚗
 bus|bʌs|n|xe buýt|I take the bus to school.|🚌
@@ -247,7 +247,7 @@ It's about ten minutes on foot.||phr|Đi bộ mất khoảng mười phút.|— 
   ),
   makeDeck(
     'basic',
-    { id: 'basic-body', title: 'Cơ thể & sức khoẻ', description: 'Bộ phận cơ thể, ốm, đi khám', icon: '🩹' },
+    { id: 'basic-body', title: 'Cơ thể & sức khoẻ', description: 'Bộ phận cơ thể, ốm, đi khám', icon: 'heart-pulse', level: 'A2' },
     `
 head|hed|n|cái đầu|My head hurts.|🙆
 eye|aɪ|n|mắt|She has brown eyes.|👁️
@@ -270,7 +270,7 @@ I don't feel well.||phr|Tôi thấy không khoẻ.|— You should go home and re
   ),
   makeDeck(
     'basic',
-    { id: 'basic-jobs', title: 'Nghề nghiệp', description: 'Hỏi và nói về công việc', icon: '👩‍🏫' },
+    { id: 'basic-jobs', title: 'Nghề nghiệp', description: 'Hỏi và nói về công việc', icon: 'briefcase', level: 'A1' },
     `
 job|dʒɑːb|n|công việc|I like my job.|💼
 teacher|ˈtiː.tʃɚ|n|giáo viên|My mom is an English teacher.|👩‍🏫
@@ -293,7 +293,7 @@ Where do you work?||phr|Bạn làm việc ở đâu?|— I work at a bank.|💬
   ),
   makeDeck(
     'basic',
-    { id: 'basic-home', title: 'Nhà cửa', description: 'Phòng, đồ đạc trong nhà', icon: '🏠' },
+    { id: 'basic-home', title: 'Nhà cửa', description: 'Phòng, đồ đạc trong nhà', icon: 'home', level: 'A1' },
     `
 house|haʊs|n|ngôi nhà|They live in a big house.|🏠
 living room|ˈlɪv.ɪŋ ˌruːm|n|phòng khách|We watch TV in the living room.|🛋️
@@ -316,7 +316,7 @@ How many rooms are there in your house?||phr|Nhà bạn có mấy phòng?|— Th
   ),
   makeDeck(
     'basic',
-    { id: 'basic-feelings', title: 'Cảm xúc', description: 'Vui, buồn, mệt, lo lắng...', icon: '😊' },
+    { id: 'basic-feelings', title: 'Cảm xúc', description: 'Vui, buồn, mệt, lo lắng...', icon: 'smile', level: 'A2' },
     `
 happy|ˈhæp.i|adj|vui vẻ|I'm so happy today!|😄
 sad|sæd|adj|buồn|Why are you sad?|😢
