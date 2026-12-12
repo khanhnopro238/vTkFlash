@@ -35,8 +35,8 @@ từ | phiên âm | loại từ | nghĩa | ví dụ | đồng nghĩa (IELTS) ho�
 
 ## Dữ liệu được lưu ở đâu?
 
-Trong trình duyệt (localStorage) của từng máy, không cần tài khoản hay server. Mỗi máy, mỗi trình duyệt có tiến độ riêng.
-Vào **Cài đặt → Sao lưu** để tải file `.json` và mở lại ở máy khác.
+Trong trình duyệt (localStorage) của từng máy. Khi đăng nhập (Supabase, xem bên dưới), dữ liệu tự đồng bộ giữa các máy.
+Không đăng nhập thì vào **Cài đặt → Sao lưu ra file** để tải file `.json` và mở lại ở máy khác.
 
 ## Cập nhật web về sau
 
@@ -57,6 +57,26 @@ git add -A
 git commit -m "Mô tả thay đổi"
 git push
 ```
+
+## Đồng bộ bằng Supabase (tài khoản, học trên nhiều máy)
+
+Không bắt buộc: chưa cấu hình thì web vẫn chạy, dữ liệu nằm trong trình duyệt.
+
+1. **Tạo project:** trên Vercel, vào project → tab **Storage** (hoặc Integrations) → **Supabase** → tạo / kết nối project.
+   Vercel tự thêm biến `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_ANON_KEY`, web đọc được luôn.
+   (Hoặc tạo project ở [supabase.com](https://supabase.com) rồi tự thêm `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+   vào Vercel → Settings → Environment Variables.)
+2. **Tạo bảng:** Supabase → **SQL Editor** → dán toàn bộ [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
+3. **Đăng nhập email:** Supabase → Authentication → **URL Configuration** → *Site URL* = link Vercel của bạn.
+   Chỉ 2 người dùng thì có thể tắt *Confirm email* (Authentication → Sign In / Providers → Email) để khỏi phải xác nhận qua mail.
+4. **Deploy lại** trên Vercel (Deployments → ⋯ → Redeploy) để web nhận biến môi trường.
+5. Vào web → **Cài đặt** → *Tạo tài khoản* → đăng nhập. Tiến độ đang có trên máy được giữ lại và tải lên.
+
+Chạy thử đồng bộ trên máy: sao chép `.env.example` thành `.env.local`, điền URL và key, rồi `npm run dev`.
+
+Cách đồng bộ: mỗi tài khoản là một dòng trong bảng `user_data` (được bảo vệ bằng Row Level Security).
+Khi gộp giữa các máy, mỗi thẻ lấy lần ôn mới nhất; hồ sơ và từ tự thêm lấy bản sửa sau cùng.
+Người học đang chọn là riêng từng máy, nên bạn và học sinh có thể dùng chung một tài khoản.
 
 ## Host trên Vercel
 

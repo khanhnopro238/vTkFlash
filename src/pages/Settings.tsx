@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AccountPanel } from '../components/AccountPanel'
 import { btn, cx, field, fieldLabel, PageTitle, panel } from '../components/ui'
 import { pickVoice, speak, speechSupported } from '../lib/speech'
 import { dayKey } from '../lib/srs'
@@ -37,6 +38,8 @@ export function Settings() {
   return (
     <div className="space-y-5">
       <PageTitle sub="Mỗi người học có tiến độ và cài đặt riêng.">Cài đặt</PageTitle>
+
+      <AccountPanel />
 
       <section className={cx(panel, 'space-y-4')}>
         <h2 className="font-semibold">Người học</h2>
@@ -174,10 +177,9 @@ export function Settings() {
       </section>
 
       <section className={cx(panel, 'space-y-3')}>
-        <h2 className="font-semibold">Sao lưu & chuyển máy</h2>
+        <h2 className="font-semibold">Sao lưu ra file</h2>
         <p className="text-sm text-slate-500">
-          Dữ liệu (tiến độ, từ tự thêm) được lưu ngay trong trình duyệt này, không cần tài khoản. Hãy tải file sao lưu định kỳ.
-          Muốn học tiếp trên máy khác thì mở file đó ở máy kia.
+          Tải toàn bộ dữ liệu về một file .json để cất giữ, hoặc để chuyển sang máy khác khi không dùng tài khoản.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btn.secondary} onClick={download}>

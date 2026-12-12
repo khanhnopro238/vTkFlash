@@ -10,6 +10,7 @@ import { parseMode, Quiz } from './pages/Quiz'
 import { Settings } from './pages/Settings'
 import { Study } from './pages/Study'
 import { useStore } from './store'
+import { useSync } from './sync'
 import { TRACK_LABEL } from './types'
 
 const NAV = [
@@ -22,6 +23,7 @@ const NAV = [
 export default function App() {
   const route = useRoute()
   const { profile, profiles, switchProfile } = useStore()
+  const { configured, user, status } = useSync()
   const section = route.parts[0] ?? ''
   const q = route.query
   const sessionKey = `${profile.id}|${q.toString()}`
@@ -59,17 +61,17 @@ export default function App() {
     <div className="min-h-dvh bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-3xl items-center gap-3 px-4">
-          <a href="#/" className="flex items-center gap-2 font-bold tracking-tight">
+          <a href="#/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight">
             <span className="text-xl">📖</span>
             <span>Từ Vựng</span>
           </a>
-          <nav className="ml-3 hidden gap-1 sm:flex">
+          <nav className="ml-2 hidden gap-0.5 sm:flex">
             {NAV.map(n => (
               <a
                 key={n.key}
                 href={n.href}
                 className={cx(
-                  'rounded-lg px-3 py-1.5 text-sm font-medium transition',
+                  'whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition',
                   navKey === n.key ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100',
                 )}
               >
@@ -77,15 +79,25 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <label className="ml-auto flex items-center gap-2 text-sm">
-            <span className="hidden text-slate-500 md:inline">Người học</span>
+          {configured && (
+            <a
+              href="#/settings"
+              title={user ? `Đã đăng nhập: ${user.email}` : 'Đăng nhập để đồng bộ'}
+              className="ml-auto flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-sm text-slate-500 hover:bg-slate-100"
+            >
+              <span>{user ? (status === 'error' ? '⚠️' : '☁️') : '👤'}</span>
+              {!user && <span className="hidden lg:inline">Đăng nhập</span>}
+            </a>
+          )}
+          <label className={cx('flex shrink-0 items-center gap-2 text-sm', !configured && 'ml-auto')}>
+            <span className="hidden whitespace-nowrap text-slate-500 lg:inline">Người học</span>
             <select
               value={profile.id}
               onChange={e => {
                 switchProfile(e.target.value)
                 e.target.blur() // để phím tắt (Space, mũi tên) không đổi nhầm người học
               }}
-              className="max-w-[170px] rounded-lg bg-slate-100 px-2 py-1.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+              className="max-w-[150px] rounded-lg bg-slate-100 px-2 py-1.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {profiles.map(p => (
                 <option key={p.id} value={p.id}>

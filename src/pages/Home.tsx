@@ -3,6 +3,7 @@ import { btn, cx, panel, ProgressBar } from '../components/ui'
 import { dayKey, statusOf } from '../lib/srs'
 import { dueCards, lastDays, newLeftToday, streak, unseenCards } from '../lib/stats'
 import { useStore } from '../store'
+import { useSync } from '../sync'
 import { TRACK_LABEL, type Track } from '../types'
 
 const TIPS: Record<Track, string[]> = {
@@ -30,6 +31,7 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
 
 export function Home() {
   const { profile, progress, log, decks } = useStore()
+  const { configured, user } = useSync()
   const allCards = useMemo(() => decks.flatMap(d => d.cards), [decks])
   const focus = decks.find(d => d.id === profile.lastDeck) ?? decks.find(d => d.track === profile.track) ?? decks[0]
 
@@ -89,6 +91,19 @@ export function Home() {
           </>
         )}
       </section>
+
+      {configured && !user && (
+        <a
+          href="#/settings"
+          className="flex items-center gap-3 rounded-2xl bg-sky-50 p-4 text-sm text-sky-900 ring-1 ring-sky-200 transition hover:bg-sky-100"
+        >
+          <span className="text-2xl">☁️</span>
+          <span className="flex-1">
+            <b>Đăng nhập để lưu tiến độ lên mạng</b> và học tiếp trên điện thoại hoặc máy khác.
+          </span>
+          <span className="font-semibold">Đăng nhập →</span>
+        </a>
+      )}
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Chuỗi ngày" value={`${streak(log)} 🔥`} hint="ngày liên tục" />

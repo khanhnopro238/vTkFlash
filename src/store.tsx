@@ -1,47 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { builtinDecks } from './data'
 import { dayKey, review, type Grade } from './lib/srs'
+import { BASE_PROFILE, DEFAULT_PROFILES, KEY, load, loadProfiles, logKey, progressKey, save } from './lib/storage'
 import type { Card, DayLog, Deck, DeckMeta, Profile, Progress, Track } from './types'
 
 /*
- * Toàn bộ dữ liệu được lưu trong localStorage của trình duyệt (khoá bắt đầu bằng "wta.").
- * Không cần server hay tài khoản. Dùng Cài đặt → Sao lưu để chuyển sang máy khác.
+ * Trạng thái của app. Dữ liệu được lưu trong localStorage (xem lib/storage.ts),
+ * và đồng bộ lên Supabase khi người dùng đăng nhập (xem sync.tsx).
  */
-const KEY_PROFILES = 'wta.profiles'
-const KEY_ACTIVE = 'wta.active'
-const KEY_CUSTOM = 'wta.custom'
-const progressKey = (id: string) => `wta.progress.${id}`
-const logKey = (id: string) => `wta.log.${id}`
-
-function load<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as T) : fallback
-  } catch {
-    return fallback
-  }
-}
-
-function save(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Bộ nhớ trình duyệt đầy hoặc bị chặn: bỏ qua
-  }
-}
-
-const BASE_PROFILE: Omit<Profile, 'id' | 'name' | 'track'> = {
-  accent: 'en-US',
-  rate: 0.9,
-  newPerDay: 15,
-  direction: 'en-vi',
-  autoSpeak: true,
-}
-
-export const DEFAULT_PROFILES: Profile[] = [
-  { ...BASE_PROFILE, id: 'me', name: 'Tôi', track: 'ielts', accent: 'en-GB', rate: 0.95, newPerDay: 20 },
-  { ...BASE_PROFILE, id: 'student', name: 'Học sinh', track: 'basic', accent: 'en-US', rate: 0.8, newPerDay: 10 },
-]
 
 export const CUSTOM_DECKS: Record<Track, DeckMeta> = {
   ielts: {
@@ -68,6 +34,9 @@ function loadProfileData(id: string): ProfileData {
   return { id, progress: load<Progress>(progressKey(id), {}), log: load<DayLog>(logKey(id), {}) }
 }
 
+/** Đánh dấu hồ sơ / từ tự thêm vừa đổi (dùng khi gộp dữ liệu giữa các máy). */
+const touchSettings = () => save(KEY.settingsAt, Date.now())
+
 interface Store {
   profiles: Profile[]
   profile: Profile
@@ -86,23 +55,24 @@ interface Store {
   exportData: () => string
   importData: (json: string) => void
   resetProgress: () => void
+  /** Đọc lại toàn bộ dữ liệu từ localStorage (sau khi đồng bộ hoặc đăng xuất). */
+  reload: () => void
 }
 
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [profiles, setProfiles] = useState<Profile[]>(() => {
-    const saved = load<Profile[]>(KEY_PROFILES, [])
-    return saved.length ? saved.map(p => ({ ...BASE_PROFILE, ...p })) : DEFAULT_PROFILES
-  })
-  const [activeId, setActiveId] = useState(() => load<string>(KEY_ACTIVE, DEFAULT_PROFILES[0].id))
+  const [profiles, setProfiles] = useState<Profile[]>(loadProfiles)
+  const [activeId, setActiveId] = useState(() => load<string>(KEY.active, DEFAULT_PROFILES[0].id))
   const profile = profiles.find(p => p.id === activeId) ?? profiles[0]
   const [data, setData] = useState<ProfileData>(() => loadProfileData(profile.id))
-  const [customCards, setCustomCards] = useState<Card[]>(() => load<Card[]>(KEY_CUSTOM, []))
+  const [customCards, setCustomCards] = useState<Card[]>(() => load<Card[]>(KEY.custom, []))
+  const activeRef = useRef(profile.id)
+  activeRef.current = profile.id
 
-  useEffect(() => save(KEY_PROFILES, profiles), [profiles])
-  useEffect(() => save(KEY_ACTIVE, profile.id), [profile.id])
-  useEffect(() => save(KEY_CUSTOM, customCards), [customCards])
+  useEffect(() => save(KEY.profiles, profiles), [profiles])
+  useEffect(() => save(KEY.active, profile.id), [profile.id])
+  useEffect(() => save(KEY.custom, customCards), [customCards])
   useEffect(() => {
     save(progressKey(data.id), data.progress)
     save(logKey(data.id), data.log)
@@ -114,17 +84,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const updateProfile = useCallback(
-    (patch: Partial<Profile>) => setProfiles(ps => ps.map(p => (p.id === profile.id ? { ...p, ...patch } : p))),
+    (patch: Partial<Profile>) => {
+      touchSettings()
+      setProfiles(ps => ps.map(p => (p.id === profile.id ? { ...p, ...patch } : p)))
+    },
     [profile.id],
   )
 
   const addProfile = useCallback(
     (name: string, track: Track) => {
       const id = 'p' + Date.now().toString(36)
-      setProfiles(ps => [
-        ...ps,
-        { ...BASE_PROFILE, id, name, track, accent: track === 'ielts' ? 'en-GB' : 'en-US' },
-      ])
+      touchSettings()
+      setProfiles(ps => [...ps, { ...BASE_PROFILE, id, name, track, accent: track === 'ielts' ? 'en-GB' : 'en-US' }])
       switchProfile(id)
     },
     [switchProfile],
@@ -134,6 +105,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       if (profiles.length <= 1) return
       const rest = profiles.filter(p => p.id !== id)
+      touchSettings()
       setProfiles(rest)
       localStorage.removeItem(progressKey(id))
       localStorage.removeItem(logKey(id))
@@ -156,6 +128,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addCustomCards = useCallback((cards: Card[]) => {
+    touchSettings()
     setCustomCards(prev => {
       const map = new Map(prev.map(c => [c.id, c]))
       for (const c of cards) map.set(c.id, c)
@@ -163,13 +136,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const removeCustomCard = useCallback((id: string) => setCustomCards(prev => prev.filter(c => c.id !== id)), [])
+  const removeCustomCard = useCallback((id: string) => {
+    touchSettings()
+    setCustomCards(prev => prev.filter(c => c.id !== id))
+  }, [])
 
   const exportData = useCallback(() => {
     const out: Record<string, unknown> = {}
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k?.startsWith('wta.')) out[k] = load(k, null)
+      if (k?.startsWith('wta.') && k !== KEY.syncUser) out[k] = load(k, null)
     }
     return JSON.stringify({ app: 'web-tieng-anh', version: 1, exportedAt: new Date().toISOString(), data: out }, null, 2)
   }, [])
@@ -177,12 +153,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const importData = useCallback((json: string) => {
     const parsed = JSON.parse(json) as { app?: string; data?: Record<string, unknown> }
     if (parsed.app !== 'web-tieng-anh' || !parsed.data) throw new Error('File sao lưu không hợp lệ.')
+    const syncUser = localStorage.getItem(KEY.syncUser)
     for (const k of Object.keys(localStorage)) if (k.startsWith('wta.')) localStorage.removeItem(k)
-    for (const [k, v] of Object.entries(parsed.data)) if (k.startsWith('wta.')) localStorage.setItem(k, JSON.stringify(v))
+    for (const [k, v] of Object.entries(parsed.data)) {
+      if (k.startsWith('wta.') && k !== KEY.syncUser) localStorage.setItem(k, JSON.stringify(v))
+    }
+    if (syncUser) localStorage.setItem(KEY.syncUser, syncUser)
+    localStorage.setItem(KEY.settingsAt, JSON.stringify(Date.now()))
     window.location.reload()
   }, [])
 
-  const resetProgress = useCallback(() => setData(d => ({ id: d.id, progress: {}, log: {} })), [])
+  const resetProgress = useCallback(() => {
+    save(KEY.resets, { ...load<Record<string, number>>(KEY.resets, {}), [profile.id]: Date.now() })
+    setData(d => ({ id: d.id, progress: {}, log: {} }))
+  }, [profile.id])
+
+  const reload = useCallback(() => {
+    const list = loadProfiles()
+    const id = list.some(p => p.id === activeRef.current) ? activeRef.current : list[0].id
+    setProfiles(list)
+    setActiveId(id)
+    setCustomCards(load<Card[]>(KEY.custom, []))
+    setData(loadProfileData(id))
+  }, [])
 
   const decks = useMemo(() => {
     const custom: Deck[] = (['ielts', 'basic'] as Track[])
@@ -216,6 +209,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     exportData,
     importData,
     resetProgress,
+    reload,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
